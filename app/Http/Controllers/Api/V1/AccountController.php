@@ -42,6 +42,8 @@ class AccountController extends Controller
 
     public function store(AccountRequest $request): JsonResponse
     {
+        $this->authorize('create', Account::class);
+
         $activeFamily = $request->attributes->get('active_family');
 
         $validated = $request->validated();
@@ -77,6 +79,8 @@ class AccountController extends Controller
 
     public function update(UpdateAccountRequest $request, Account $account): JsonResponse
     {
+        $this->authorize('update', $account);
+
         $validated = $request->validated();
 
         $account->update($validated);
@@ -89,7 +93,7 @@ class AccountController extends Controller
 
     public function destroy(Account $account)
     {
-        $this->authorize('delete', Account::class);
+        $this->authorize('delete', $account);
 
         $account->delete();
 
