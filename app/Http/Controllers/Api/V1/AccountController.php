@@ -47,12 +47,13 @@ class AccountController extends Controller
         $activeFamily = $request->attributes->get('active_family');
 
         $validated = $request->validated();
+        $isPersonal = $validated['is_personal'];
+        unset($validated['is_personal']);
 
-        if ($activeFamily) {
+        if ($activeFamily && $isPersonal === false) {
             $account = Account::query()->create([
                 ...$validated,
                 'family_id' => $activeFamily->id,
-                'user_id' => $request->user()->id,
             ]);
         } else {
             $account = Account::query()->create([

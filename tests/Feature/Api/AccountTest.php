@@ -56,6 +56,7 @@ it('user can create personal account', function (): void {
             'type' => AccountType::Cash,
             'currency' => Currency::USD,
             'balance' => 1000,
+            'is_personal' => true,
         ]);
 
     $response->assertCreated()
@@ -81,6 +82,8 @@ it('only family owner can create family account', function (): void {
             'type' => AccountType::Cash,
             'currency' => Currency::USD,
             'balance' => 1000,
+            'is_personal' => false,
+
         ])
         ->assertForbidden();
 
@@ -93,6 +96,7 @@ it('only family owner can create family account', function (): void {
             'type' => AccountType::Cash,
             'currency' => Currency::USD,
             'balance' => 1000,
+            'is_personal' => false,
         ])
         ->assertCreated();
 });

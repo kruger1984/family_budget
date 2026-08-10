@@ -11,6 +11,7 @@ use App\Http\Requests\Api\TransactionRequest;
 use App\Http\Resources\Api\TransactionResource;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\QueryFilters\Account as FilterAccount;
 use App\QueryFilters\Category;
 use App\QueryFilters\DateRange;
 use App\QueryFilters\Sort;
@@ -31,7 +32,7 @@ class TransactionController extends Controller
         $user = $request->user();
         $activeFamily = $request->attributes->get('active_family');
 
-        $query = Transaction::query()->whereHas('account', function ($query) use ($user, $activeFamily): void {
+        $query = Transaction::query()->with(['category', 'account'])->whereHas('account', function ($query) use ($user, $activeFamily): void {
             $query->where(function ($q) use ($user, $activeFamily): void {
                 $q->where('user_id', $user->id)
                     ->whereNull('family_id');
@@ -45,6 +46,7 @@ class TransactionController extends Controller
         $transactions = resolve(Pipeline::class)
             ->send($query)
             ->through([
+                FilterAccount::class,
                 Category::class,
                 Type::class,
                 DateRange::class,

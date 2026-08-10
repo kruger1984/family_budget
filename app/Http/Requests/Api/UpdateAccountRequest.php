@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\AccountType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateAccountRequest extends FormRequest
 {
@@ -27,7 +29,15 @@ class UpdateAccountRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => [
+                'required_without:type',
+                'string',
+                'max:255',
+            ],
+            'type' => [
+                'required_without:name',
+                Rule::enum(AccountType::class),
+            ],
         ];
     }
 }

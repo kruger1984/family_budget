@@ -17,7 +17,7 @@ class AccountRequest extends FormRequest
     {
         $activeFamily = $this->attributes->get('active_family');
 
-        return $this->user()->can('create', [Account::class, $activeFamily]);
+        return $this->user()->can('create', [Account::class, $activeFamily, $this->input('is_personal')]);
     }
 
     /**
@@ -32,6 +32,7 @@ class AccountRequest extends FormRequest
             'type' => ['required', Rule::enum(AccountType::class)],
             'currency' => ['required', Rule::enum(Currency::class)],
             'balance' => ['nullable', 'numeric'],
+            'is_personal' => ['required', 'bool'],
         ];
     }
 }

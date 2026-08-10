@@ -18,7 +18,7 @@ class ParentCategoryRule implements ValidationRule
             return;
         }
 
-        if ($category->parent_id === null) {
+        if ($category->parent_id !== null) {
             $fail("You can't link a transaction to a parent category. Please select a subcategory.");
         }
 

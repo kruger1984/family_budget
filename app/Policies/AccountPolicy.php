@@ -33,10 +33,14 @@ class AccountPolicy
         return $isOwner || $isFamilyMember;
     }
 
-    public function create(User $user, ?Family $family = null): bool
+    public function create(User $user, ?Family $family = null, ?bool $isPersonal = true): bool
     {
         if (! $family instanceof Family) {
             return true;
+        }
+
+        if (! $isPersonal && $family->owner_id === ! $user->id) {
+            return false;
         }
 
         return $family->owner_id === $user->id;

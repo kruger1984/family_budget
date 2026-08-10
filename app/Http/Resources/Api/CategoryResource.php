@@ -26,7 +26,7 @@ class CategoryResource extends JsonResource
             'icon' => $this->icon,
             'color' => $this->color,
             'parent_id' => $this->parent_id,
-            // Рекурсивно выводим детей
+            'family_id' => $this->family_id,
             'children' => self::collection($this->whenLoaded('children')),
         ];
     }

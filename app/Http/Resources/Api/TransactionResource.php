@@ -23,6 +23,7 @@ class TransactionResource extends JsonResource
         return [
             'id' => $this->id,
             'account_id' => $this->account_id,
+            'user_id' => $this->user_id,
             'target_account_id' => $this->target_account_id,
             'category_id' => $this->category_id,
             'type' => $this->type->value,
@@ -33,6 +34,10 @@ class TransactionResource extends JsonResource
             'exchange_rate' => $this->exchange_rate,
             'description' => $this->description,
             'created_at' => $this->created_at->toIso8601String(),
+            'account' => AccountResource::make($this->whenLoaded('account')),
+            'target_account' => AccountResource::make($this->whenLoaded('targetAccount')),
+            'category' => CategoryResource::make($this->whenLoaded('category')),
+
         ];
     }
 }
