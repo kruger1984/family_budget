@@ -7,7 +7,9 @@ services:
           - XDEBUG_MODE=off
           - COMPOSER_HOME=/var/www/.composer
           - XDG_CONFIG_HOME=/tmp
+          - HOME=/tmp
         container_name: fb_app
+        user: "1000:1000"
         working_dir: /var/www
         volumes:
             - ./:/var/www

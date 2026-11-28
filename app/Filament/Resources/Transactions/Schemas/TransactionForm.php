@@ -12,6 +12,7 @@ use App\Support\ValueObjects\Money;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
+use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Group;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -34,7 +35,13 @@ class TransactionForm
                 ->default(auth()->id())
                 ->required()
                 ->live()
-                ->afterStateUpdated(fn (Set $set): mixed => $set('account_id', null)),
+                ->afterStateUpdated(function (Set $set, $livewire): void {
+                    if ($livewire instanceof RelationManager) {
+                        return;
+                    }
+
+                    $set('account_id', null);
+                }),
 
             Select::make('account_id')
                 ->relationship(
@@ -48,6 +55,8 @@ class TransactionForm
                 ->label('Account')
                 ->required()
                 ->live()
+                ->hidden(fn ($livewire): bool => $livewire instanceof RelationManager)
+                ->dehydrated()
                 ->afterStateUpdated(fn (Set $set, ?string $state) => self::autoFillCurrency($set, $state, 'currency')),
             TextEntry::make('balance_before')
                 ->label('Balance before')
@@ -127,7 +136,13 @@ class TransactionForm
                         ->default(auth()->id())
                         ->required()
                         ->live()
-                        ->afterStateUpdated(fn (Set $set): mixed => $set('account_id', null)),
+                        ->afterStateUpdated(function (Set $set, $livewire): void {
+                            if ($livewire instanceof RelationManager) {
+                                return;
+                            }
+
+                            $set('account_id', null);
+                        }),
 
                     Select::make('account_id')
                         ->relationship(
@@ -144,6 +159,8 @@ class TransactionForm
                         ->label("Sender's account")
                         ->required()
                         ->live()
+                        ->hidden(fn ($livewire): bool => $livewire instanceof RelationManager)
+                        ->dehydrated()
                         ->afterStateUpdated(
                             fn (Set $set, ?string $state) => self::autoFillCurrency($set, $state, 'currency')
                         ),
@@ -238,7 +255,13 @@ class TransactionForm
                     ->label('Initiator')
                     ->required()
                     ->live()
-                    ->afterStateUpdated(function (Set $set): void {
+                    ->afterStateUpdated(function (Set $set, $livewire): void {
+                        if ($livewire instanceof RelationManager) {
+                            $set('target_account_id', null);
+
+                            return;
+                        }
+
                         $set('account_id', null);
                         $set('target_account_id', null);
                     }),
@@ -258,6 +281,8 @@ class TransactionForm
                     )
                     ->required()
                     ->live()
+                    ->hidden(fn ($livewire): bool => $livewire instanceof RelationManager)
+                    ->dehydrated()
                     ->afterStateUpdated(
                         fn (Set $set, ?string $state) => self::autoFillCurrency($set, $state, 'currency')
                     ),

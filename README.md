@@ -1,99 +1,171 @@
-# 🚀 Laravel Docker Development Environment
+# 💰 Family Budget
 
-This repository contains a professional Dockerized Laravel environment with PHP 8.4, MySQL 8.0 (Dual-DB setup), Nginx, and Bun.
+A family budgeting app: accounts, categories, income and expenses for the whole family in one place.
+The admin panel is built with **Filament**, and a **REST API** with Google / Apple sign-in is available for the mobile client.
+
+![PHP](https://img.shields.io/badge/PHP-8.4-777BB4?logo=php&logoColor=white)
+![Laravel](https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&logoColor=white)
+![Filament](https://img.shields.io/badge/Filament-5-FDAE4B)
+![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Pest](https://img.shields.io/badge/tests-Pest_4-F472B6)
+![Docker](https://img.shields.io/badge/Docker-ready-2496ED?logo=docker&logoColor=white)
 
 ---
 
-## 🛠 1. Startup Guide (Daily Use)
-*Use these commands for your daily development routine.*
+## 📸 Screenshots
 
-### Start the environment
+### Sign in
+
+<p align="center">
+  <img src="docs/login.png" alt="Sign-in form" width="600">
+</p>
+
+### Light and dark theme
+
+<table>
+  <tr>
+    <th>☀️ Light theme</th>
+    <th>🌙 Dark theme</th>
+  </tr>
+  <tr>
+    <td><img src="docs/light-theme.png" alt="Users list — light theme"></td>
+    <td><img src="docs/dark-theme.png" alt="Accounts list — dark theme"></td>
+  </tr>
+</table>
+
+### Editing a transaction
+
+<p align="center">
+  <img src="docs/transaction-edit.png" alt="Transaction edit form">
+</p>
+
+---
+
+## ✨ Features
+
+- 👨‍👩‍👧 **Families** — group users into a family with `owner` / `admin` / `member` roles and invite-code joining.
+- 💳 **Accounts** — cash, card and bank accounts with balances in the account currency (`UAH`, `USD`, `EUR`).
+- 🗂 **Categories** — nested categories with icons.
+- 🔁 **Transactions** — expenses, income and transfers with automatic balance recalculation.
+- 🌗 **Light and dark theme**.
+- 📱 **REST API (v1)** powered by Laravel Sanctum, with Google / Apple sign-in (Socialite).
+
+---
+
+## 🧱 Tech stack
+
+| Layer          | Stack                                                            |
+|:---------------|:-----------------------------------------------------------------|
+| Backend        | PHP 8.4, Laravel 13, Sanctum, Socialite                          |
+| Admin panel    | Filament 5, Livewire, Tailwind CSS 4                             |
+| Frontend build | Vite + Bun                                                       |
+| Database       | MySQL 8.0 (separate database for tests)                          |
+| Infrastructure | Docker Compose: `app` (php-fpm), `nginx`, `mysql`, `mysql_test`  |
+| Code quality   | Pest, Larastan (PHPStan), Rector, Pint                           |
+
+---
+
+## 🚀 Getting started
+
+> Requires **Docker** and **Docker Compose**. The `app` container runs as UID/GID `1000:1000`, which matches the first user on most Linux / WSL systems.
+
 ```bash
-docker-compose up -d
+# 1. Clone the repository
+git clone https://github.com/kruger1984/family_budget.git
+cd family_budget
+
+# 2. Create the environment file
+cp .env.example .env
 ```
 
-### Install dependencies (if updated)
+Set the MySQL credentials from `docker-compose.yml` in `.env`:
+
+```dotenv
+DB_CONNECTION=mysql
+DB_HOST=mysql
+DB_PORT=3306
+DB_DATABASE=fb_mysql
+DB_USERNAME=fb_mysql
+DB_PASSWORD=fb_mysql
+```
+
 ```bash
+# 3. Build and start the containers
+docker compose up -d --build
+
+# 4. Install dependencies
 docker compose exec app composer install
 docker compose exec app bun install
-```
 
-### Run database migrations and setup
-```bash
+# 5. Generate the app key, run migrations and create an admin user
+docker compose exec app php artisan key:generate
 docker compose exec app php artisan budget:install
+
+# 6. Build the frontend assets
+docker compose exec app bun run build
 ```
 
-### Stop the environment
-```bash
-docker-compose down
-```
-> **Note:** Use `docker-compose down -v` to completely wipe the database and volumes.
+The panel is available at **http://localhost:8000/admin**.
+Sign in with the email and password you entered during `budget:install`.
+
+> For tests, create `.env.testing` with `DB_HOST=mysql_test` and `DB_DATABASE=fb_mysql_test`.
 
 ---
 
-## 🏗 2. Project Initialization (New Setup)
-*Step-by-step guide to deploying the project for the first time.*
+## 📋 Useful commands
 
-### Step 1: Initial Build
-Ensure `docker-compose.yml`, `Dockerfile`, and `nginx.conf` are in the root.
-```bash
-docker-compose up -d --build
-```
+Run all commands inside the container: `docker compose exec app bash`.
 
-### Step 2: Install Laravel Framework
-Using a temporary folder to avoid "directory not empty" errors:
-```bash
-docker compose exec app bash
-
-# Run these inside the container:
-composer create-project laravel/laravel temp_install
-mv temp_install/* .
-mv temp_install/.* .
-rm -rf temp_install
-
-# Set mandatory Linux permissions:
-chmod -R 777 storage bootstrap/cache
-```
-
-### Step 3: Environment Setup (.env)
-1. Configure your `.env` file to use Docker service names:
-    - `DB_HOST=mysql`
-    - `DB_DATABASE=fb_mysql`
-    - `DB_USERNAME=fb_mysql`
-    - `DB_PASSWORD=fb_mysql`
-2. Generate the application key:
-   ```bash
-   php artisan key:generate
-   ```
-3. Create `.env.testing` for TDD and set `DB_HOST=mysql_test`.
-
-### Step 4: Install Quality & Dev Tools
-```bash
-# Static analysis and IDE support
-composer require larastan/larastan barryvdh/laravel-ide-helper --dev
-
-# Generate helper files for Cursor/PhpStorm
-php artisan ide-helper:generate
-php artisan ide-helper:models -N
-```
-
-### Step 5: Frontend Assets (Bun)
-```bash
-bun install
-bun run dev
-```
+| Task                                    | Command                            |
+|:----------------------------------------|:-----------------------------------|
+| Run tests                               | `php artisan test`                 |
+| Rector + Pint + PHPStan                 | `composer lint`                    |
+| Fix code style                          | `vendor/bin/pint`                  |
+| Static analysis                         | `vendor/bin/phpstan analyse`       |
+| Initial installation                    | `php artisan budget:install`       |
+| Recreate the database with demo data    | `php artisan budget:refresh`       |
+| Vite dev server (hot reload)            | `bun run dev`                      |
+| Production frontend build               | `bun run build`                    |
+| Stop the containers                     | `docker compose down`              |
 
 ---
 
-## 📋 Useful Commands (Cheat Sheet)
+## 🔌 API
 
-| Task                           | Command                            |
-|:-------------------------------|:-----------------------------------|
-| **Shell Access**               | `docker compose exec app bash`     |
-| **Run Tests (TDD)**            | `php artisan test`                 |
-| **Fix Code Style**             | `vendor/bin/pint`                  |
-| **Static Analysis**            | `vendor/bin/phpstan analyse`       |
-| **Fresh Database**             | `php artisan migrate:fresh --seed` |
-| **run rector/pint/stan**       | `composer lint`                    |
-| **make migrations and setup**  | `php artisan budget:install`       |
-| **refresh db for development** | `php artisan budget:refresh`       |
+Base prefix: `/api`. All routes except `POST /auth/social` require a Sanctum token (`Authorization: Bearer <token>`).
+
+| Method               | Route                                | Description                         |
+|:---------------------|:-------------------------------------|:------------------------------------|
+| `POST`               | `/auth/social`                       | Sign in with Google / Apple         |
+| `GET`                | `/auth/me`                           | Current user                        |
+| `POST`               | `/auth/logout`                       | Sign out                            |
+| `PUT` / `DELETE`     | `/profile`                           | Update / delete profile             |
+| `CRUD`               | `/families`                          | Families                            |
+| `POST`               | `/families/{family}/invitations`     | Create an invitation                |
+| `POST`               | `/families/join`                     | Join a family                       |
+| `DELETE`             | `/family-invitations/{invitation}`   | Revoke an invitation                |
+| `CRUD`               | `/accounts`                          | Accounts (family-scoped)            |
+| `CRUD`               | `/categories`                        | Categories (family-scoped)          |
+| `CRUD`               | `/transactions`                      | Transactions (family-scoped)        |
+
+---
+
+## 🛠 Troubleshooting
+
+<details>
+<summary><b><code>EACCES: permission denied</code> or <code>tempnam(): file created in the system's temporary directory</code></b></summary>
+
+Some files in `storage/` or `bootstrap/cache/` are owned by `root` (for example, if commands were previously run as root). Give ownership back to user `1000`:
+
+```bash
+docker compose exec -u 0 app chown -R 1000:1000 storage bootstrap/cache .composer
+docker compose exec app php artisan optimize:clear
+```
+</details>
+
+<details>
+<summary><b>Frontend changes are not showing up</b></summary>
+
+Rebuild the assets with `bun run build` or start the dev server with `bun run dev`.
+</details>
