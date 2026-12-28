@@ -32,6 +32,7 @@ class AdminPanelProvider extends PanelProvider
             ->viteTheme('resources/css/filament/admin/theme.css')
 //            ->login(CustomLogin::class)
             ->login()
+            ->databaseTransactions()
             ->colors([
                 'primary' => Color::Amber,
             ])

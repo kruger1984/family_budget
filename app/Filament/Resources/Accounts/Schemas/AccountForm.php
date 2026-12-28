@@ -6,7 +6,9 @@ namespace App\Filament\Resources\Accounts\Schemas;
 
 use App\Enums\AccountType;
 use App\Enums\Currency;
+use App\Models\Account;
 use App\Support\ValueObjects\Money;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -58,6 +60,10 @@ class AccountForm
                     ->dehydrated()
                     ->required(),
 
+                Hidden::make('loaded_balance')
+                    ->formatStateUsing(fn (?Account $record): int|float|null => $record?->balance->value())
+                    ->dehydrated(false),
+
                 TextInput::make('balance')
                     ->required()
                     ->formatStateUsing(function ($state) {
@@ -78,6 +84,9 @@ class AccountForm
 
                         return new Money($amountInCents, $currency);
                     })
+                    // Save the balance only if it was edited, or transactions made meanwhile would be lost.
+                    ->dehydrated(fn (Get $get, string $operation): bool => $operation !== 'edit'
+                        || (float) $get('balance') !== (float) $get('loaded_balance'))
                     ->default(0),
             ]);
     }

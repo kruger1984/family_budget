@@ -6,6 +6,7 @@ namespace App\Filament\Resources\Accounts\RelationManagers;
 
 use App\Enums\Currency;
 use App\Enums\TransactionType;
+use App\Filament\Resources\Accounts\Pages\EditAccount;
 use App\Filament\Resources\Transactions\Schemas\TransactionForm;
 use App\Models\Account;
 use App\Support\ValueObjects\Money;
@@ -47,6 +48,7 @@ class TransactionsRelationManager extends RelationManager
                     ->icon('heroicon-o-minus-circle')
                     ->color('danger')
                     ->slideOver()
+                    ->after(fn () => $this->dispatch(EditAccount::BALANCE_CHANGED_EVENT))
                     ->fillForm(fn (): array => $this->getOwnerAccountDefaults())
                     ->mutateDataUsing(fn (array $data): array => $this->mutateTransactionData($data, TransactionType::Expense))
                     ->schema(TransactionForm::getSingleTransactionSchema(TransactionType::Expense)),
@@ -56,6 +58,7 @@ class TransactionsRelationManager extends RelationManager
                     ->icon('heroicon-o-plus-circle')
                     ->color('success')
                     ->slideOver()
+                    ->after(fn () => $this->dispatch(EditAccount::BALANCE_CHANGED_EVENT))
                     ->fillForm(fn (): array => $this->getOwnerAccountDefaults())
                     ->mutateDataUsing(fn (array $data): array => $this->mutateTransactionData($data, TransactionType::Income))
                     ->schema(TransactionForm::getSingleTransactionSchema(TransactionType::Income)),
@@ -65,13 +68,16 @@ class TransactionsRelationManager extends RelationManager
                     ->icon('heroicon-o-arrows-right-left')
                     ->color('info')
                     ->modalWidth('2xl')
+                    ->after(fn () => $this->dispatch(EditAccount::BALANCE_CHANGED_EVENT))
                     ->fillForm(fn (): array => $this->getOwnerAccountDefaults())
                     ->mutateDataUsing(fn (array $data): array => $this->mutateTransactionData($data, TransactionType::Transfer))
                     ->steps(TransactionForm::getTransferWizardSteps()),
             ])
             ->recordActions([
-                EditAction::make(),
-                DeleteAction::make(),
+                EditAction::make()
+                    ->after(fn () => $this->dispatch(EditAccount::BALANCE_CHANGED_EVENT)),
+                DeleteAction::make()
+                    ->after(fn () => $this->dispatch(EditAccount::BALANCE_CHANGED_EVENT)),
             ]);
     }
 
