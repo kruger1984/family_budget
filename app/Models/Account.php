@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
+ * @property Currency $currency
  * @property Money $balance
  */
 class Account extends Model

@@ -8,6 +8,7 @@ use App\Filament\Resources\Accounts\Pages\EditAccount;
 use App\Filament\Resources\Accounts\RelationManagers\TransactionsRelationManager;
 use App\Models\Account;
 use App\Models\Category;
+use App\Models\Transaction;
 use App\Models\User;
 use App\Support\ValueObjects\Money;
 use Livewire\Livewire;
@@ -39,7 +40,8 @@ it('creates an expense transaction from the account relation manager', function 
             'category_id' => $category->id,
             'description' => 'Groceries',
         ])
-        ->assertHasNoTableActionErrors();
+        ->assertHasNoTableActionErrors()
+        ->assertDispatched(EditAccount::BALANCE_CHANGED_EVENT);
 
     $this->assertDatabaseHas('transactions', [
         'account_id' => $account->id,
@@ -53,3 +55,92 @@ it('creates an expense transaction from the account relation manager', function 
 
     expect($account->fresh()->balance->raw())->toBe(4000);
 });
+
+it('does not overwrite the balance changed by a transaction when the account form is saved', function (): void {
+    $user = User::factory()->create(['is_admin' => true]);
+    $account = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(5000, Currency::UAH),
+    ]);
+
+    $this->actingAs($user);
+
+    $page = Livewire::test(EditAccount::class, ['record' => $account->id])
+        ->fillForm(['name' => 'Renamed']);
+
+    Transaction::factory()->create([
+        'user_id' => $user->id,
+        'account_id' => $account->id,
+        'amount' => new Money(1000, Currency::UAH),
+    ]);
+
+    $page->dispatch(EditAccount::BALANCE_CHANGED_EVENT)
+        ->assertSchemaStateSet(['name' => 'Renamed', 'balance' => 40])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($account->fresh())
+        ->name->toBe('Renamed')
+        ->and($account->fresh()->balance->raw())->toBe(4000);
+});
+
+it('announces a balance change when a transaction is edited or deleted', function (string $action, array $data, int $expected): void {
+    $user = User::factory()->create(['is_admin' => true]);
+    $account = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(5000, Currency::UAH),
+    ]);
+    $transaction = Transaction::factory()->create([
+        'user_id' => $user->id,
+        'account_id' => $account->id,
+        'category_id' => null,
+        'amount' => new Money(1000, Currency::UAH),
+    ]);
+
+    $this->actingAs($user);
+
+    Livewire::test(TransactionsRelationManager::class, [
+        'ownerRecord' => $account,
+        'pageClass' => EditAccount::class,
+    ])
+        ->callTableAction($action, $transaction, data: $data)
+        ->assertHasNoTableActionErrors()
+        ->assertDispatched(EditAccount::BALANCE_CHANGED_EVENT);
+
+    expect($account->fresh()->balance->raw())->toBe($expected);
+})->with([
+    'edit' => ['edit', ['amount' => 20], 3000],
+    'delete' => ['delete', [], 5000],
+]);
+
+it('saves the account balance only when it was edited', function (array $data, int $expected): void {
+    $user = User::factory()->create(['is_admin' => true]);
+    $account = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(5000, Currency::UAH),
+    ]);
+
+    $this->actingAs($user);
+
+    $page = Livewire::test(EditAccount::class, ['record' => $account->id]);
+
+    // Another tab or the API changes the balance while the form is open.
+    Transaction::factory()->create([
+        'user_id' => $user->id,
+        'account_id' => $account->id,
+        'amount' => new Money(1000, Currency::UAH),
+    ]);
+
+    $page->fillForm(['name' => 'Renamed', ...$data])
+        ->call('save')
+        ->assertHasNoFormErrors();
+
+    expect($account->fresh()->name)->toBe('Renamed')
+        ->and($account->fresh()->balance->raw())->toBe($expected);
+})->with([
+    'untouched balance' => [[], 4000],
+    'edited balance' => [['balance' => 70], 7000],
+]);

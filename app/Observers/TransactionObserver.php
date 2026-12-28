@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Observers;
 
 use App\Enums\TransactionType;
+use App\Models\Account;
 use App\Models\Transaction;
-use App\Support\ValueObjects\Money;
 
 class TransactionObserver
 {
@@ -22,13 +22,7 @@ class TransactionObserver
 
     public function updated(Transaction $transaction): void
     {
-        $originalTransaction = clone $transaction;
-
-        $originalTransaction->amount = $transaction->getOriginal('amount');
-
-        if ($transaction->type === TransactionType::Transfer) {
-            $originalTransaction->target_amount = $transaction->getOriginal('target_amount');
-        }
+        $originalTransaction = (new Transaction)->setRawAttributes($transaction->getRawOriginal());
 
         $this->rollback($originalTransaction);
         $this->apply($transaction);
@@ -36,40 +30,43 @@ class TransactionObserver
 
     private function apply(Transaction $transaction): void
     {
-        $account = $transaction->account;
-
-        match ($transaction->type) {
-            TransactionType::Income => $this->updateBalance($account, $transaction->amount->raw()),
-            TransactionType::Expense => $this->updateBalance($account, -$transaction->amount->raw()),
-            TransactionType::Transfer => (function () use ($transaction, $account): void {
-                $this->updateBalance($account, -$transaction->amount->raw());
-                $this->updateBalance($transaction->targetAccount, $transaction->target_amount->raw());
-            })(),
-        };
+        $this->changeBalances($transaction, 1);
     }
 
     private function rollback(Transaction $transaction): void
     {
-        $account = $transaction->account;
-
-        match ($transaction->type) {
-            TransactionType::Income => $this->updateBalance($account, -$transaction->amount->raw()),
-            TransactionType::Expense => $this->updateBalance($account, $transaction->amount->raw()),
-            TransactionType::Transfer => (function () use ($transaction, $account): void {
-                $this->updateBalance($account, $transaction->amount->raw()); // ПЛЮС
-                $this->updateBalance($transaction->targetAccount, -$transaction->target_amount->raw()); // МИНУС
-            })(),
-        };
+        $this->changeBalances($transaction, -1);
     }
 
-    private function updateBalance($account, int $cents): void
+    /**
+     * @param  1|-1  $direction  1 applies the transaction, -1 reverts it
+     */
+    private function changeBalances(Transaction $transaction, int $direction): void
     {
-        if (! $account) {
+        $amount = $transaction->amount->raw() * $direction;
+
+        $this->updateBalance(
+            $transaction->account_id,
+            $transaction->type === TransactionType::Income ? $amount : -$amount
+        );
+
+        if ($transaction->type === TransactionType::Transfer) {
+            $this->updateBalance(
+                $transaction->target_account_id,
+                ($transaction->target_amount?->raw() ?? 0) * $direction
+            );
+        }
+
+        // Loaded accounts may hold an outdated balance or belong to the previous foreign key.
+        $transaction->unsetRelation('account')->unsetRelation('targetAccount');
+    }
+
+    private function updateBalance(?int $accountId, int $cents): void
+    {
+        if ($accountId === null) {
             return;
         }
 
-        $newBalance = $account->balance->raw() + $cents;
-        $account->balance = new Money($newBalance, $account->currency);
-        $account->save();
+        Account::query()->whereKey($accountId)->increment('balance', $cents);
     }
 }

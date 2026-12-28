@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\Currency;
+use App\Enums\TransactionType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\GetTransactionsRequest;
 use App\Http\Requests\Api\TransactionRequest;
@@ -21,11 +22,17 @@ use App\Support\ValueObjects\Money;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pipeline\Pipeline;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class TransactionController extends Controller
 {
     use AuthorizesRequests;
+
+    /**
+     * Retries for deadlocks between transactions that touch the same accounts.
+     */
+    private const int DEADLOCK_ATTEMPTS = 3;
 
     public function index(GetTransactionsRequest $request): JsonResponse
     {
@@ -72,10 +79,13 @@ class TransactionController extends Controller
             Currency::from($data['currency'])
         );
 
-        $transaction = $request->user()->transactions()->create($data);
+        $transaction = DB::transaction(
+            fn (): Transaction => Transaction::query()->create([...$data, 'user_id' => $request->user()->id]),
+            self::DEADLOCK_ATTEMPTS
+        );
 
         return ApiResponse::success(
-            data: TransactionResource::make($transaction),
+            data: TransactionResource::make($this->loadAccounts($transaction)),
             message: 'Transaction created successfully.',
             status: 201
         );
@@ -92,40 +102,59 @@ class TransactionController extends Controller
 
     public function update(TransactionRequest $request, Transaction $transaction): JsonResponse
     {
-        $this->authorize('update', $transaction);
-
         $data = $request->validated();
 
-        $this->authorizeAccounts(
-            $transaction->account_id,
-            $transaction->target_account_id,
-            $data['account_id'],
-            $data['target_account_id'] ?? null,
-        );
+        $transaction = DB::transaction(function () use ($transaction, $data): Transaction {
+            $transaction = $this->lockTransaction($transaction);
 
-        if (isset($data['amount'])) {
-            $currency = isset($data['currency'])
-                ? Currency::from($data['currency'])
-                : $transaction->currency;
+            $this->authorize('update', $transaction);
+            $this->authorizeAccounts(
+                $transaction->account_id,
+                $transaction->target_account_id,
+                $data['account_id'],
+                $data['target_account_id'] ?? null,
+            );
 
-            $data['amount'] = new Money($data['amount'], $currency);
-        }
+            $data['amount'] = new Money($data['amount'], Currency::from($data['currency']));
 
-        $transaction->update($data);
+            $transaction->update($data);
+
+            return $transaction;
+        }, self::DEADLOCK_ATTEMPTS);
 
         return ApiResponse::success(
-            data: TransactionResource::make($transaction),
+            data: TransactionResource::make($this->loadAccounts($transaction)),
             message: 'Transaction updated successfully',
         );
     }
 
     public function destroy(Transaction $transaction): Response
     {
-        $this->authorize('delete', $transaction);
+        DB::transaction(function () use ($transaction): void {
+            $transaction = $this->lockTransaction($transaction);
 
-        $transaction->delete();
+            $this->authorize('delete', $transaction);
+            $this->authorizeAccounts($transaction->account_id, $transaction->target_account_id);
+
+            $transaction->delete();
+        }, self::DEADLOCK_ATTEMPTS);
 
         return response()->noContent();
+    }
+
+    /**
+     * Re-read the transaction under a lock so that concurrent requests do not revert the same balance twice.
+     */
+    private function lockTransaction(Transaction $transaction): Transaction
+    {
+        return Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+    }
+
+    private function loadAccounts(Transaction $transaction): Transaction
+    {
+        return $transaction->load(
+            $transaction->type === TransactionType::Transfer ? ['account', 'targetAccount'] : ['account']
+        );
     }
 
     /**
