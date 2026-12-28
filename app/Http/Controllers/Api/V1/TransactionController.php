@@ -65,9 +65,7 @@ class TransactionController extends Controller
     {
         $data = $request->validated();
 
-        $account = Account::query()->findOrFail($data['account_id']);
-
-        $this->authorize('create', [Transaction::class, $account]);
+        $this->authorizeAccounts($data['account_id'], $data['target_account_id'] ?? null);
 
         $data['amount'] = new Money(
             $data['amount'],
@@ -98,6 +96,13 @@ class TransactionController extends Controller
 
         $data = $request->validated();
 
+        $this->authorizeAccounts(
+            $transaction->account_id,
+            $transaction->target_account_id,
+            $data['account_id'],
+            $data['target_account_id'] ?? null,
+        );
+
         if (isset($data['amount'])) {
             $currency = isset($data['currency'])
                 ? Currency::from($data['currency'])
@@ -121,5 +126,15 @@ class TransactionController extends Controller
         $transaction->delete();
 
         return response()->noContent();
+    }
+
+    /**
+     * Ensure the user has access to every account whose balance the transaction affects.
+     */
+    private function authorizeAccounts(int|string|null ...$accountIds): void
+    {
+        foreach (Account::query()->findMany(array_filter($accountIds)) as $account) {
+            $this->authorize('create', [Transaction::class, $account]);
+        }
     }
 }
