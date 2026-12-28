@@ -11,8 +11,11 @@
     ],
     "sail": false,
     "skills": [
+        "infer-conventions",
         "laravel-best-practices",
         "socialite-development",
-        "tailwindcss-development"
+        "pest-testing",
+        "tailwindcss-development",
+        "filament-pro"
     ]
 }

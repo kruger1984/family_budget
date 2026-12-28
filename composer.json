@@ -85,9 +85,17 @@
         "rector": "vendor/bin/rector process",
         "rector:dry": "vendor/bin/rector process --dry-run",
         "lint": [
-            "@rector",
             "vendor/bin/pint",
             "@stan"
+        ],
+        "lint:check": [
+            "vendor/bin/pint --test",
+            "@stan"
+        ],
+        "check": [
+            "@lint:check",
+            "@rector:dry",
+            "@test"
         ],
         "ide-helper": [
             "@php artisan ide-helper:generate",

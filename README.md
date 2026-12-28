@@ -120,7 +120,9 @@ Run all commands inside the container: `docker compose exec app bash`.
 | Task                                    | Command                            |
 |:----------------------------------------|:-----------------------------------|
 | Run tests                               | `php artisan test`                 |
-| Rector + Pint + PHPStan                 | `composer lint`                    |
+| Pint (fix) + PHPStan                    | `composer lint`                    |
+| Rector (rewrites code)                  | `composer rector`                  |
+| All checks + tests, changes nothing     | `composer check`                   |
 | Fix code style                          | `vendor/bin/pint`                  |
 | Static analysis                         | `vendor/bin/phpstan analyse`       |
 | Initial installation                    | `php artisan budget:install`       |

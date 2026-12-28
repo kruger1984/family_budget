@@ -75,7 +75,9 @@ jobs:
           sed -i 's/DB_PASSWORD=.*/DB_PASSWORD=fb_mysql/' .env
 
       - name: Run Linting & Static Analysis
-        run: composer lint
+        run: |
+          composer lint:check
+          composer rector:dry
 
       # ВАЖЛИВО: Перевизначаємо DB_HOST на рівні виконання команди.
       # Це переб'є будь-які налаштування з phpunit.xml чи .env і змусить
