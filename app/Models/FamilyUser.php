@@ -12,7 +12,10 @@ class FamilyUser extends Pivot
 {
     use HasFactory;
 
-    protected $casts = [
-        'role' => Role::class,
-    ];
+    protected function casts(): array
+    {
+        return [
+            'role' => Role::class,
+        ];
+    }
 }

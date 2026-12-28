@@ -14,12 +14,15 @@ class FamilyInvitation extends Model
 
     protected $fillable = ['family_id', 'code', 'expires_at'];
 
-    protected $casts = [
-        'expires_at' => 'datetime',
-    ];
-
     public function family(): BelongsTo
     {
         return $this->belongsTo(Family::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'expires_at' => 'datetime',
+        ];
     }
 }

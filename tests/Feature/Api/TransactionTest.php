@@ -153,3 +153,38 @@ it('cannot create a transaction with a parent category', function (): void {
     $response->assertStatus(422)
         ->assertJsonValidationErrors(['category_id']);
 });
+
+it('creates a transaction with a subcategory', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id]);
+    $parentCategory = Category::factory()->create();
+    $subcategory = Category::factory()->create(['parent_id' => $parentCategory->id]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/transactions', [
+            'account_id' => $account->id,
+            'category_id' => $subcategory->id,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'type' => TransactionType::Expense->value,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.category_id', $subcategory->id);
+});
+
+it('creates a transaction with a root category without children', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id]);
+    $category = Category::factory()->create();
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/transactions', [
+            'account_id' => $account->id,
+            'category_id' => $category->id,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'type' => TransactionType::Expense->value,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.category_id', $category->id);
+});
