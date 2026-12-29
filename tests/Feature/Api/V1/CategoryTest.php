@@ -124,3 +124,96 @@ it('forbids updating categories of another family', function (): void {
         ->putJson("/api/v1/categories/{$otherFamilyCategory->id}", ['name' => 'New Name'])
         ->assertForbidden();
 });
+
+it('returns the parent color for subcategories without their own color', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+
+    $parent = Category::factory()->create(['family_id' => $family->id, 'color' => '#112233']);
+    $children = Category::factory()->count(2)->create([
+        'family_id' => $family->id,
+        'parent_id' => $parent->id,
+        'color' => null,
+    ]);
+
+    $data = $this->actingAs($user, 'sanctum')
+        ->withHeader('X-Family-Id', (string) $family->id)
+        ->getJson('/api/v1/categories')
+        ->assertOk()
+        ->json('data');
+
+    $categories = collect($data)->keyBy('id');
+
+    expect($categories[$parent->id]['color'])->toBe('#112233')
+        ->and(array_column($categories[$parent->id]['children'], 'color'))->toBe(['#112233', '#112233'])
+        ->and($categories[$children[0]->id]['color'])->toBe('#112233')
+        ->and($categories[$children[1]->id]['color'])->toBe('#112233');
+});
+
+it('returns the parent color when creating, showing and updating a subcategory', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+
+    $parent = Category::factory()->create(['family_id' => $family->id, 'color' => '#112233']);
+    $newParent = Category::factory()->create(['family_id' => $family->id, 'color' => '#445566']);
+
+    $this->actingAs($user, 'sanctum')->withHeader('X-Family-Id', (string) $family->id);
+
+    $childId = $this->postJson('/api/v1/categories', ['name' => 'Fuel', 'parent_id' => $parent->id])
+        ->assertCreated()
+        ->assertJsonPath('data.color', '#112233')
+        ->json('data.id');
+
+    $this->getJson("/api/v1/categories/{$childId}")
+        ->assertOk()
+        ->assertJsonPath('data.color', '#112233');
+
+    $this->putJson("/api/v1/categories/{$childId}", ['name' => 'Fuel', 'parent_id' => $newParent->id])
+        ->assertOk()
+        ->assertJsonPath('data.color', '#445566')
+        ->assertJsonPath('data.own_color', null);
+
+    $this->assertDatabaseHas('categories', ['id' => $childId, 'color' => null]);
+});
+
+it('keeps the own color of a subcategory', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+
+    $parent = Category::factory()->create(['family_id' => $family->id, 'color' => '#112233']);
+    $child = Category::factory()->create([
+        'family_id' => $family->id,
+        'parent_id' => $parent->id,
+        'color' => '#445566',
+    ]);
+
+    $this->actingAs($user, 'sanctum')
+        ->withHeader('X-Family-Id', (string) $family->id)
+        ->getJson("/api/v1/categories/{$child->id}")
+        ->assertOk()
+        ->assertJsonPath('data.color', '#445566')
+        ->assertJsonPath('data.own_color', '#445566');
+});
+
+it('forbids viewing a root category of another family', function (): void {
+    $user = User::factory()->create();
+    $otherFamilyCategory = Category::factory()->create(['family_id' => Family::factory()]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson("/api/v1/categories/{$otherFamilyCategory->id}")
+        ->assertForbidden();
+});
+
+it('can show a system subcategory', function (): void {
+    $user = User::factory()->create();
+    $parent = Category::factory()->create();
+    $child = Category::factory()->create(['parent_id' => $parent->id]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson("/api/v1/categories/{$child->id}")
+        ->assertOk()
+        ->assertJsonPath('data.id', $child->id);
+});

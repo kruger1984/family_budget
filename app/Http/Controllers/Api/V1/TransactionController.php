@@ -40,7 +40,7 @@ class TransactionController extends Controller
         $user = $request->user();
         $activeFamily = $request->attributes->get('active_family');
 
-        $query = Transaction::query()->with(['category', 'account'])->whereHas('account', function ($query) use ($user, $activeFamily): void {
+        $query = Transaction::query()->with(['category.parent', 'account'])->whereHas('account', function ($query) use ($user, $activeFamily): void {
             $query->where(function ($q) use ($user, $activeFamily): void {
                 $q->where('user_id', $user->id)
                     ->whereNull('family_id');

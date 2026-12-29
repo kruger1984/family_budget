@@ -666,3 +666,23 @@ it('keeps the transaction and balance when an update or delete fails', function 
         ->type->toBe(TransactionType::Expense)
         ->and($account->fresh()->balance->raw())->toBe($balance);
 })->with(['PUT', 'DELETE']);
+
+it('returns the parent color for the subcategory of listed transactions', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null]);
+    $parent = Category::factory()->create(['color' => '#112233']);
+
+    foreach (range(1, 2) as $ignored) {
+        Transaction::factory()->create([
+            'account_id' => $account->id,
+            'category_id' => Category::factory()->create(['parent_id' => $parent->id, 'color' => null])->id,
+        ]);
+    }
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/v1/transactions')
+        ->assertOk()
+        ->assertJsonCount(2, 'data')
+        ->assertJsonPath('data.0.category.color', '#112233')
+        ->assertJsonPath('data.1.category.color', '#112233');
+});
