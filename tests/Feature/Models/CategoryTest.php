@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Enums\CategoryType;
 use App\Exceptions\CategoryChildFamilyException;
+use App\Exceptions\CategoryTypeException;
 use App\Models\Category;
 use App\Models\Family;
+use App\Models\Transaction;
 
 it('can be a system or a family category', function (): void {
     $family = Family::factory()->create();
@@ -58,4 +61,11 @@ it('deletes children together with the parent', function (): void {
     $parent->delete();
 
     $this->assertDatabaseMissing('categories', ['id' => $child->id]);
+});
+
+it('does not change its type while it has transactions of another type', function (): void {
+    $category = Category::factory()->create();
+    Transaction::factory()->create(['category_id' => $category->id]);
+
+    expect(fn () => $category->update(['type' => CategoryType::Income]))->toThrow(CategoryTypeException::class);
 });

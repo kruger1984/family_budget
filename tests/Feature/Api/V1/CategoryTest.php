@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\Category;
 use App\Models\Family;
+use App\Models\Transaction;
 use App\Models\User;
 
 it('lists system categories and current family categories', function (): void {
@@ -216,4 +217,56 @@ it('can show a system subcategory', function (): void {
         ->getJson("/api/v1/categories/{$child->id}")
         ->assertOk()
         ->assertJsonPath('data.id', $child->id);
+});
+
+it('creates and updates the category type', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+
+    $this->actingAs($user, 'sanctum')->withHeader('X-Family-Id', (string) $family->id);
+
+    $this->postJson('/api/v1/categories', ['name' => 'Default'])->assertCreated()->assertJsonPath('data.type', 'expense');
+    $this->postJson('/api/v1/categories', ['name' => 'Wrong', 'type' => 'transfer'])->assertJsonValidationErrors(['type']);
+
+    $id = $this->postJson('/api/v1/categories', ['name' => 'Salary', 'type' => 'income'])
+        ->assertCreated()
+        ->assertJsonPath('data.type', 'income')
+        ->json('data.id');
+
+    $childId = $this->postJson('/api/v1/categories', ['name' => 'Bonus', 'parent_id' => $id, 'type' => 'expense'])
+        ->assertCreated()
+        ->assertJsonPath('data.type', 'income')
+        ->json('data.id');
+
+    $this->putJson("/api/v1/categories/{$id}", ['name' => 'Renamed'])->assertOk()->assertJsonPath('data.type', 'income');
+    $this->putJson("/api/v1/categories/{$id}", ['name' => 'Renamed', 'type' => 'expense'])->assertOk()->assertJsonPath('data.type', 'expense');
+
+    $this->assertDatabaseHas('categories', ['id' => $childId, 'type' => 'expense']);
+});
+
+it('forbids changing the category type while it has transactions of another type', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+    $parent = Category::factory()->create(['family_id' => $family->id]);
+    $child = Category::factory()->create(['family_id' => $family->id, 'parent_id' => $parent->id]);
+    $incomeParent = Category::factory()->income()->create(['family_id' => $family->id]);
+    $transaction = Transaction::factory()->create(['category_id' => $child->id]);
+
+    $this->actingAs($user, 'sanctum')->withHeader('X-Family-Id', (string) $family->id);
+
+    $this->putJson("/api/v1/categories/{$parent->id}", ['name' => 'Parent', 'type' => 'income'])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['type']);
+    $this->putJson("/api/v1/categories/{$child->id}", ['name' => 'Child', 'parent_id' => $incomeParent->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['parent_id']);
+
+    $transaction->delete();
+    Transaction::factory()->transfer()->create(['category_id' => $child->id]);
+
+    $this->putJson("/api/v1/categories/{$child->id}", ['name' => 'Child', 'parent_id' => $incomeParent->id])
+        ->assertOk()
+        ->assertJsonPath('data.type', 'income');
 });

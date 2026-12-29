@@ -47,7 +47,7 @@ class DatabaseSeeder extends Seeder
             ]);
 
             /** @var Category $salaryCategory */
-            $salaryCategory = Category::factory()->create([
+            $salaryCategory = Category::factory()->income()->create([
                 'name' => 'Зарплата',
                 'family_id' => $family->id,
             ]);

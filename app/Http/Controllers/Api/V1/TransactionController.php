@@ -22,6 +22,7 @@ use App\Support\ValueObjects\Money;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pipeline\Pipeline;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 use Throwable;
@@ -74,7 +75,7 @@ class TransactionController extends Controller
      */
     public function store(TransactionRequest $request): JsonResponse
     {
-        $data = $request->validated();
+        $data = $this->withUtcDate($request->validated());
 
         $this->authorizeAccounts($data['account_id'], $data['target_account_id'] ?? null);
 
@@ -109,7 +110,7 @@ class TransactionController extends Controller
      */
     public function update(TransactionRequest $request, Transaction $transaction): JsonResponse
     {
-        $data = $request->validated();
+        $data = $this->withUtcDate($request->validated());
 
         $transaction = DB::transaction(function () use ($transaction, $data): Transaction {
             $transaction = $this->lockTransaction($transaction);
@@ -158,6 +159,21 @@ class TransactionController extends Controller
     private function lockTransaction(Transaction $transaction): Transaction
     {
         return Transaction::query()->lockForUpdate()->findOrFail($transaction->id);
+    }
+
+    /**
+     * Eloquent drops the offset when it formats a date, so convert it to UTC first.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function withUtcDate(array $data): array
+    {
+        if (isset($data['occurred_at'])) {
+            $data['occurred_at'] = Date::parse($data['occurred_at'])->utc();
+        }
+
+        return $data;
     }
 
     private function loadAccounts(Transaction $transaction): Transaction

@@ -26,6 +26,7 @@ class TransactionsRelationManager extends RelationManager
     {
         return $table
             ->recordTitleAttribute('description')
+            ->defaultSort('occurred_at', 'desc')
             ->columns([
                 TextColumn::make('type')
                     ->badge()
@@ -37,6 +38,10 @@ class TransactionsRelationManager extends RelationManager
                     ->searchable(),
                 TextColumn::make('user.name')
                     ->searchable(),
+                TextColumn::make('occurred_at')
+                    ->label('Date')
+                    ->dateTime()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()
@@ -100,6 +105,7 @@ class TransactionsRelationManager extends RelationManager
         return [
             'account_id' => $account->id,
             'currency' => $currency instanceof Currency ? $currency->value : (string) $currency,
+            'occurred_at' => now(),
         ];
     }
 
