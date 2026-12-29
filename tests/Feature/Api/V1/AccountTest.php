@@ -155,3 +155,19 @@ it('member cannot update family accounts created by owner', function (): void {
         ])
         ->assertForbidden();
 });
+
+it('shows a single account only to its owner and family members', function (): void {
+    $user = User::factory()->create();
+    $family = Family::factory()->create();
+    $user->families()->attach($family->id);
+
+    $personal = Account::factory()->create(['user_id' => $user->id, 'family_id' => null]);
+    $familyAccount = Account::factory()->create(['family_id' => $family->id]);
+    $foreign = Account::factory()->create(['family_id' => null]);
+
+    $this->actingAs($user, 'sanctum');
+
+    $this->getJson("/api/v1/accounts/{$personal->id}")->assertOk()->assertJsonPath('data.id', $personal->id);
+    $this->getJson("/api/v1/accounts/{$familyAccount->id}")->assertOk()->assertJsonPath('data.id', $familyAccount->id);
+    $this->getJson("/api/v1/accounts/{$foreign->id}")->assertForbidden();
+});

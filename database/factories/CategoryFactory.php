@@ -26,7 +26,7 @@ class CategoryFactory extends Factory
             'heroicon-o-truck',
             'heroicon-o-home',
             'heroicon-o-academic-cap',
-            'heroicon-o-cog-6-tooth',
+            'heroicon-o-squares-2x2',
         ];
 
         return [

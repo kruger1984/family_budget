@@ -10,11 +10,13 @@ class Account extends Filter
 {
     protected function applyFilter(Builder $builder): Builder
     {
-        return $builder->where('account_id', request('account'));
+        return $builder->where(fn (Builder $query) => $query
+            ->where('account_id', request('account'))
+            ->orWhere('target_account_id', request('account')));
     }
 
-    protected function filterName(): string
+    protected function shouldApply(): bool
     {
-        return 'account';
+        return request()->filled('account');
     }
 }
