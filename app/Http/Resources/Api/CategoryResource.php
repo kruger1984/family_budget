@@ -20,11 +20,15 @@ class CategoryResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        /** @var Category|null $parent */
+        $parent = $this->parent;
+
         return [
             'id' => $this->id,
             'name' => $this->name,
             'icon' => $this->icon,
-            'color' => $this->color,
+            'color' => $this->color ?? $parent?->color,
+            'own_color' => $this->color,
             'parent_id' => $this->parent_id,
             'family_id' => $this->family_id,
             'children' => self::collection($this->whenLoaded('children')),

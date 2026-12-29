@@ -31,7 +31,7 @@ class CategoryController extends Controller
                     $query->orWhere(fn ($q) => $q->forFamily($activeFamily->id));
                 }
             })
-            ->with('children')
+            ->with(['parent', 'children.parent'])
             ->get();
 
         return ApiResponse::success(
@@ -54,7 +54,7 @@ class CategoryController extends Controller
         ]);
 
         return ApiResponse::success(
-            data: CategoryResource::make($category->load('children')),
+            data: CategoryResource::make($category->load(['parent', 'children.parent'])),
             message: 'Category created successfully',
             status: 201
         );
@@ -65,7 +65,7 @@ class CategoryController extends Controller
         $this->authorize('view', $category);
 
         return ApiResponse::success(
-            data: CategoryResource::make($category)
+            data: CategoryResource::make($category->load('parent'))
         );
     }
 
@@ -78,7 +78,7 @@ class CategoryController extends Controller
         $category->update($data);
 
         return ApiResponse::success(
-            data: CategoryResource::make($category),
+            data: CategoryResource::make($category->load('parent')),
             message: 'Category updated successfully'
         );
     }

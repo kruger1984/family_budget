@@ -16,7 +16,7 @@ class CategoryPolicy
 
     public function view(User $user, Category $category): bool
     {
-        return $category->parent_id === null || $user->families()->where('families.id', $category->family_id)->exists();
+        return $category->family_id === null || $user->families()->where('families.id', $category->family_id)->exists();
     }
 
     public function create(User $user): bool
