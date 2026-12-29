@@ -11,7 +11,7 @@ it('allows owner to generate an invite code', function (): void {
     $family = Family::factory()->create(['owner_id' => $user->id]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson("/api/families/$family->id/invitations");
+        ->postJson("/api/v1/families/$family->id/invitations");
 
     $response->assertStatus(201)
         ->assertJsonStructure(['data' => ['code', 'expires_at']]);
@@ -33,7 +33,7 @@ it('allows a user to join a family using a valid code', function (): void {
     $newUser = User::factory()->create();
 
     $response = $this->actingAs($newUser, 'sanctum')
-        ->postJson('/api/families/join', ['code' => 'JOIN123']);
+        ->postJson('/api/v1/families/join', ['code' => 'JOIN123']);
 
     $response->assertOk();
 
@@ -56,7 +56,7 @@ it('prevents joining with an expired code', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/families/join', ['code' => 'EXPIRED']);
+        ->postJson('/api/v1/families/join', ['code' => 'EXPIRED']);
 
     $response->assertStatus(410);
 });
@@ -70,7 +70,7 @@ it('allows owner to revoke an invitation code', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/family-invitations/{$invitation->id}");
+        ->deleteJson("/api/v1/family-invitations/{$invitation->id}");
 
     $response->assertOk();
     $this->assertDatabaseMissing('family_invitations', ['id' => $invitation->id]);

@@ -23,7 +23,7 @@ it('does not return accounts from other families when family context is active',
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->getJson('/api/accounts');
+        ->getJson('/api/v1/accounts');
 
     $response->assertOk()
         ->assertJsonCount(2, 'data')
@@ -39,7 +39,7 @@ it('returns only personal accounts when user has no family', function (): void {
     $otherAccount = Account::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->getJson('/api/accounts');
+        ->getJson('/api/v1/accounts');
 
     $response->assertOk()
         ->assertJsonCount(1, 'data')
@@ -51,7 +51,7 @@ it('user can create personal account', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/accounts', [
+        ->postJson('/api/v1/accounts', [
             'name' => 'My account',
             'type' => AccountType::Cash,
             'currency' => Currency::USD,
@@ -76,7 +76,7 @@ it('only family owner can create family account', function (): void {
     // ❌ 2. member пробує створити (має бути заборонено)
     $this->actingAs($member, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->postJson('/api/accounts', [
+        ->postJson('/api/v1/accounts', [
             'family_id' => $family->id,
             'name' => 'Member trying to create account',
             'type' => AccountType::Cash,
@@ -90,7 +90,7 @@ it('only family owner can create family account', function (): void {
     // ✅ 3. owner пробує створити (має бути дозволено)
     $this->actingAs($owner, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->postJson('/api/accounts', [
+        ->postJson('/api/v1/accounts', [
             'family_id' => $family->id,
             'name' => 'Owner creating account',
             'type' => AccountType::Cash,
@@ -108,7 +108,7 @@ it('forbids access to foreign family with header', function (): void {
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $foreignFamily->id)
-        ->getJson('/api/accounts');
+        ->getJson('/api/v1/accounts');
 
     $response->assertForbidden();
 });
@@ -118,7 +118,7 @@ it('user can update their own personal account', function (): void {
     $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null]);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson("/api/accounts/{$account->id}", [
+        ->patchJson("/api/v1/accounts/{$account->id}", [
             'name' => 'New Name',
         ])
         ->assertOk()
@@ -131,7 +131,7 @@ it('user cannot update someone else personal account', function (): void {
     $account = Account::factory()->create(['user_id' => $otherUser->id, 'family_id' => null]);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson("/api/accounts/{$account->id}", [
+        ->patchJson("/api/v1/accounts/{$account->id}", [
             'name' => 'Hacker Name',
         ])
         ->assertForbidden();
@@ -150,7 +150,7 @@ it('member cannot update family accounts created by owner', function (): void {
     ]);
 
     $this->actingAs($member, 'sanctum')
-        ->patchJson("/api/accounts/{$account->id}", [
+        ->patchJson("/api/v1/accounts/{$account->id}", [
             'name' => 'Member Trying',
         ])
         ->assertForbidden();

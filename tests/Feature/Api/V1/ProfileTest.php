@@ -27,7 +27,7 @@ it('can update profile name', function (): void {
     $user = User::factory()->create(['name' => 'Old Name']);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->putJson('/api/profile', [
+        ->putJson('/api/v1/profile', [
             'name' => 'New Name',
         ]);
 
@@ -44,7 +44,7 @@ it('can delete user profile', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson('/api/profile');
+        ->deleteJson('/api/v1/profile');
 
     $response->assertNoContent();
 

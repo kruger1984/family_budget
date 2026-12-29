@@ -26,7 +26,7 @@ it('lists only transactions from active family context and personal accounts', f
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->getJson('/api/transactions');
+        ->getJson('/api/v1/transactions');
 
     $response->assertOk()
         ->assertJsonPath('success', true)
@@ -45,7 +45,7 @@ it('creates an expense transaction via API', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'amount' => 100050,
             'currency' => Currency::UAH->value,
@@ -76,7 +76,7 @@ it('updates transaction amount via API', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $account->id,
             'type' => TransactionType::Expense->value,
             'currency' => Currency::UAH->value,
@@ -100,7 +100,7 @@ it('forbids creating transaction for an account from another family', function (
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $otherAccount->id,
             'type' => TransactionType::Expense->value,
             'currency' => Currency::UAH->value,
@@ -120,7 +120,7 @@ it('deletes transaction via API', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/transactions/$transaction->id");
+        ->deleteJson("/api/v1/transactions/$transaction->id");
 
     $response->assertNoContent();
 
@@ -142,7 +142,7 @@ it('cannot create a transaction with a parent category', function (): void {
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'category_id' => $parentCategory->id,
             'amount' => 1000,
@@ -161,7 +161,7 @@ it('creates a transaction with a subcategory', function (): void {
     $subcategory = Category::factory()->create(['parent_id' => $parentCategory->id]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'category_id' => $subcategory->id,
             'amount' => 1000,
@@ -178,7 +178,7 @@ it('creates a transaction with a root category without children', function (): v
     $category = Category::factory()->create();
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'category_id' => $category->id,
             'amount' => 1000,
@@ -195,7 +195,7 @@ it('forbids creating a transfer to an account of another user', function (): voi
     $foreignAccount = Account::factory()->create(['currency' => Currency::UAH]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'target_account_id' => $foreignAccount->id,
             'type' => TransactionType::Transfer->value,
@@ -223,7 +223,7 @@ it('creates a transfer from a personal account to an account of own family', fun
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'target_account_id' => $familyAccount->id,
             'type' => TransactionType::Transfer->value,
@@ -254,7 +254,7 @@ it('forbids moving a transfer to an account of another user', function (string $
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $account->id,
             'target_account_id' => $targetAccount->id,
             'type' => TransactionType::Transfer->value,
@@ -295,7 +295,7 @@ it('forbids a family member from changing a transfer to a personal account of an
     ]);
 
     $this->actingAs($member, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $familyAccount->id,
             'type' => TransactionType::Expense->value,
             'amount' => 1000,
@@ -327,7 +327,7 @@ it('forbids the author from moving a transaction out of an account they lost acc
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $ownAccount->id,
             'type' => TransactionType::Expense->value,
             'amount' => 1000,
@@ -353,7 +353,7 @@ it('updates a transfer between accessible accounts', function (): void {
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $account->id,
             'target_account_id' => $targetAccount->id,
             'type' => TransactionType::Transfer->value,
@@ -381,7 +381,7 @@ it('recalculates balances when the account and type are changed via API', functi
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $newAccount->id,
             'type' => TransactionType::Income->value,
             'amount' => 700,
@@ -403,7 +403,7 @@ it('requires recipient fields when a transaction is saved as a transfer', functi
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->json($method, '/api/transactions'.($method === 'PUT' ? "/{$transaction->id}" : ''), [
+        ->json($method, '/api/v1/transactions'.($method === 'PUT' ? "/{$transaction->id}" : ''), [
             'account_id' => $account->id,
             'type' => TransactionType::Transfer->value,
             'amount' => 1000,
@@ -431,13 +431,13 @@ it('returns accounts with current balances when a transfer is saved', function (
     ];
 
     $id = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', $payload)
+        ->postJson('/api/v1/transactions', $payload)
         ->assertCreated()
         ->assertJsonPath('data.account.balance', -1000)
         ->assertJsonPath('data.target_account.balance', 1000)
         ->json('data.id');
 
-    $this->putJson("/api/transactions/{$id}", [...$payload, 'amount' => 700, 'target_amount' => 700])
+    $this->putJson("/api/v1/transactions/{$id}", [...$payload, 'amount' => 700, 'target_amount' => 700])
         ->assertOk()
         ->assertJsonPath('data.account.balance', -700)
         ->assertJsonPath('data.target_account.balance', 700);
@@ -458,7 +458,7 @@ it('restores both balances when a transfer is deleted', function (): void {
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/transactions/{$transaction->id}")
+        ->deleteJson("/api/v1/transactions/{$transaction->id}")
         ->assertNoContent();
 
     expect($account->fresh()->balance->raw())->toBe(0)
@@ -488,7 +488,7 @@ it('forbids a family member from deleting a transfer to a personal account of an
     ]);
 
     $this->actingAs($member, 'sanctum')
-        ->deleteJson("/api/transactions/{$transaction->id}")
+        ->deleteJson("/api/v1/transactions/{$transaction->id}")
         ->assertForbidden();
 
     $this->assertModelExists($transaction);
@@ -509,7 +509,7 @@ it('forbids the author from deleting a transaction of an account they lost acces
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/transactions/{$transaction->id}")
+        ->deleteJson("/api/v1/transactions/{$transaction->id}")
         ->assertForbidden();
 
     $this->assertModelExists($transaction);
@@ -525,7 +525,7 @@ it('does not save a transaction when the balance cannot be updated', function ()
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'type' => TransactionType::Income->value,
             'amount' => 1000,
@@ -543,7 +543,7 @@ it('rejects invalid transfer values', function (array $values, string $field): v
     $targetAccount = Account::factory()->create(['user_id' => $user->id, 'currency' => Currency::USD]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'target_account_id' => $targetAccount->id,
             'type' => TransactionType::Transfer->value,
@@ -577,7 +577,7 @@ it('clears recipient fields when a transfer becomes an expense', function (): vo
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/transactions/{$transaction->id}", [
+        ->putJson("/api/v1/transactions/{$transaction->id}", [
             'account_id' => $account->id,
             'type' => TransactionType::Expense->value,
             'amount' => 1000,
@@ -600,7 +600,7 @@ it('does not reveal the currency of an inaccessible account', function (string $
 
     foreach (Currency::cases() as $currency) {
         $this->actingAs($user, 'sanctum')
-            ->postJson('/api/transactions', [
+            ->postJson('/api/v1/transactions', [
                 'account_id' => $accounts[0]->id,
                 'target_account_id' => $accounts[1]->id,
                 'type' => TransactionType::Transfer->value,
@@ -623,7 +623,7 @@ it('rejects a transfer to the same account when ids have different types', funct
     $account = Account::factory()->create(['user_id' => $user->id, 'currency' => Currency::UAH]);
 
     $this->actingAs($user, 'sanctum')
-        ->postJson('/api/transactions', [
+        ->postJson('/api/v1/transactions', [
             'account_id' => $account->id,
             'target_account_id' => (string) $account->id,
             'type' => TransactionType::Transfer->value,
@@ -653,7 +653,7 @@ it('keeps the transaction and balance when an update or delete fails', function 
     $account->fresh()->update(['balance' => new Money($balance, Currency::UAH)]);
 
     $this->actingAs($user, 'sanctum')
-        ->json($method, "/api/transactions/{$transaction->id}", $method === 'PUT' ? [
+        ->json($method, "/api/v1/transactions/{$transaction->id}", $method === 'PUT' ? [
             'account_id' => $account->id,
             'type' => TransactionType::Income->value,
             'amount' => 1000,

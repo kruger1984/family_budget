@@ -22,7 +22,7 @@ it('lists system categories and current family categories', function (): void {
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->getJson('/api/categories');
+        ->getJson('/api/v1/categories');
 
     $response->assertOk()
         ->assertJsonPath('success', true)
@@ -38,7 +38,7 @@ it('creates a category for the active family', function (): void {
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->postJson('/api/categories', [
+        ->postJson('/api/v1/categories', [
             'name' => 'New Family Category',
         ]);
 
@@ -55,7 +55,7 @@ it('prevents deleting a system category', function (): void {
     $systemCategory = Category::factory()->create(['family_id' => null]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/categories/$systemCategory->id");
+        ->deleteJson("/api/v1/categories/$systemCategory->id");
 
     $response->assertForbidden();
 });
@@ -71,7 +71,7 @@ it('ensures child category belongs to the same family as parent', function (): v
 
     $response = $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $otherFamily->id)
-        ->postJson('/api/categories', [
+        ->postJson('/api/v1/categories', [
             'name' => 'Subcategory',
             'parent_id' => $parent->id,
         ]);
@@ -85,7 +85,7 @@ it('can show a single category details', function (): void {
     $category = Category::factory()->create(['family_id' => null]);
 
     $this->actingAs($user, 'sanctum')
-        ->getJson("/api/categories/{$category->id}")
+        ->getJson("/api/v1/categories/{$category->id}")
         ->assertOk()
         ->assertJsonPath('data.name', $category->name);
 });
@@ -99,7 +99,7 @@ it('can update a family category', function (): void {
 
     $this->actingAs($user, 'sanctum')
         ->withHeader('X-Family-Id', (string) $family->id)
-        ->putJson("/api/categories/{$category->id}", [
+        ->putJson("/api/v1/categories/{$category->id}", [
             'name' => 'Updated Name',
         ])
         ->assertOk();
@@ -112,7 +112,7 @@ it('forbids updating system categories', function (): void {
     $systemCategory = Category::factory()->create(['family_id' => null]);
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/categories/{$systemCategory->id}", ['name' => 'New Name'])
+        ->putJson("/api/v1/categories/{$systemCategory->id}", ['name' => 'New Name'])
         ->assertForbidden();
 });
 
@@ -121,6 +121,6 @@ it('forbids updating categories of another family', function (): void {
     $otherFamilyCategory = Category::factory()->create(); // Чужа сім'я
 
     $this->actingAs($user, 'sanctum')
-        ->putJson("/api/categories/{$otherFamilyCategory->id}", ['name' => 'New Name'])
+        ->putJson("/api/v1/categories/{$otherFamilyCategory->id}", ['name' => 'New Name'])
         ->assertForbidden();
 });
