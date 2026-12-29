@@ -172,3 +172,33 @@ it('saves the transaction date entered in Kyiv time and rejects a category of an
         ->assertHasNoTableActionErrors();
     expect($transaction->fresh()->occurred_at->toDateTimeString())->toBe('2026-03-11 08:00:00');
 });
+
+it('limits the transaction date to a day ahead in Kyiv time', function (?string $date, ?string $stored): void {
+    // 00:30 on July 2 in Kyiv.
+    $this->travelTo('2026-07-01 21:30:00');
+    $user = User::factory()->create(['is_admin' => true]);
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $this->actingAs($user);
+
+    $page = Livewire::test(TransactionsRelationManager::class, ['ownerRecord' => $account, 'pageClass' => EditAccount::class])
+        ->callTableAction('expense', data: [
+            'user_id' => $user->id,
+            'amount' => 10,
+            'category_id' => Category::factory()->create()->id,
+            ...($date ? ['occurred_at' => $date] : []),
+        ]);
+
+    if ($stored === null) {
+        $page->assertHasTableActionErrors(['occurred_at']);
+        $this->assertDatabaseCount('transactions', 0);
+
+        return;
+    }
+
+    $page->assertHasNoTableActionErrors();
+    expect(Transaction::query()->sole()->occurred_at->toDateTimeString())->toBe($stored);
+})->with([
+    'current time by default' => [null, '2026-07-01 21:30:00'],
+    'end of today in Kyiv' => ['2026-07-02 23:00:00', '2026-07-02 20:00:00'],
+    'more than a day ahead' => ['2026-07-03 00:31:00', null],
+]);

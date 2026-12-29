@@ -20,6 +20,7 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
+use Filament\Support\Facades\FilamentTimezone;
 use Illuminate\Database\Eloquent\Builder;
 
 class TransactionForm
@@ -369,7 +370,8 @@ class TransactionForm
         return DateTimePicker::make('occurred_at')
             ->label('Date')
             ->default(fn (): CarbonInterface => now())
-            ->maxDate(fn (): CarbonInterface => now()->addDay())
+            // The limit is compared with the entered value, which is in the panel timezone.
+            ->maxDate(fn (): CarbonInterface => now()->addDay()->setTimezone(FilamentTimezone::get()))
             ->required();
     }
 

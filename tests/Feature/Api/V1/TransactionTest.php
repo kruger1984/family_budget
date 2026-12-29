@@ -907,3 +907,73 @@ it('clears the category of a transfer', function (): void {
         ->assertCreated()
         ->assertJsonPath('data.category_id', null);
 });
+
+it('lists incoming transfers without revealing an inaccessible sender account', function (): void {
+    $user = User::factory()->create();
+    [$family, $otherFamily] = Family::factory()->count(2)->create();
+    $user->families()->attach([$family->id, $otherFamily->id]);
+
+    $recipient = Account::factory()->create(['family_id' => $family->id]);
+    $ownAccount = Account::factory()->create(['user_id' => $user->id, 'family_id' => null]);
+    $otherFamilyAccount = Account::factory()->create(['family_id' => $otherFamily->id]);
+    $foreignAccount = Account::factory()->create(['family_id' => null]);
+
+    $transferTo = fn (Account $from, Account $to): Transaction => Transaction::factory()->transfer()->create([
+        'account_id' => $from->id,
+        'target_account_id' => $to->id,
+    ]);
+    $own = $transferTo($ownAccount, $recipient);
+    $fromOtherFamily = $transferTo($otherFamilyAccount, $recipient);
+    $foreign = $transferTo($foreignAccount, $recipient);
+    $foreignRecipient = Account::factory()->create(['family_id' => null]);
+    $unrelated = $transferTo($foreignAccount, $foreignRecipient);
+    $expense = Transaction::factory()->create(['account_id' => $ownAccount->id]);
+
+    $this->actingAs($user, 'sanctum')->withHeader('X-Family-Id', (string) $family->id);
+
+    $all = collect($this->getJson('/api/v1/transactions')->assertOk()->json('data'))->keyBy('id');
+
+    expect($all->keys()->sort()->values()->all())->toBe([$own->id, $fromOtherFamily->id, $foreign->id, $expense->id])
+        ->and($all[$own->id]['account']['id'])->toBe($ownAccount->id)
+        ->and($all[$fromOtherFamily->id]['account']['id'])->toBe($otherFamilyAccount->id)
+        ->and($all[$foreign->id])->toHaveKey('account', null)
+        ->and($all[$foreign->id]['target_account_id'])->toBe($recipient->id)
+        ->and($all)->not->toHaveKey($unrelated->id);
+
+    $ids = fn (Account $account): array => collect($this->getJson("/api/v1/transactions?account={$account->id}")->assertOk()->json('data'))
+        ->pluck('id')->sort()->values()->all();
+
+    expect($ids($recipient))->toBe([$own->id, $fromOtherFamily->id, $foreign->id])
+        ->and($ids($ownAccount))->toBe([$own->id, $expense->id])
+        // Filtering by a foreign account shows only the transfer that is already visible.
+        ->and($ids($foreignAccount))->toBe([$foreign->id])
+        ->and($ids($foreignRecipient))->toBe([]);
+
+    $this->getJson("/api/v1/transactions?account={$ownAccount->id}&type=transfer")
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $own->id);
+    $this->getJson('/api/v1/transactions?account=')->assertOk()->assertJsonCount(4, 'data');
+
+    $this->deleteJson("/api/v1/transactions/{$foreign->id}")->assertForbidden();
+});
+
+it('shows but does not allow changing an incoming transfer to a personal account', function (): void {
+    $user = User::factory()->create();
+    $recipient = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $sender = Account::factory()->create(['family_id' => null, 'currency' => Currency::UAH]);
+    $transfer = Transaction::factory()->transfer()->create(['account_id' => $sender->id, 'target_account_id' => $recipient->id]);
+
+    $this->actingAs($user, 'sanctum')
+        ->getJson('/api/v1/transactions')
+        ->assertOk()
+        ->assertJsonCount(1, 'data')
+        ->assertJsonPath('data.0.id', $transfer->id)
+        ->assertJsonPath('data.0.account', null);
+
+    $this->putJson("/api/v1/transactions/{$transfer->id}", [
+        'account_id' => $recipient->id,
+        'amount' => 1000,
+        'currency' => Currency::UAH->value,
+        'type' => TransactionType::Expense->value,
+    ])->assertForbidden();
+});

@@ -23,14 +23,8 @@ class AccountPolicy
      */
     public function view(User $user, Account $account): bool
     {
-        $isOwner = $account->user_id === $user->id;
-
-        /** @var Family $family */
-        $family = $account->family;
-
-        $isFamilyMember = $family && $family->members()->where('user_id', $user->id)->exists();
-
-        return $isOwner || $isFamilyMember;
+        return $account->user_id === $user->id
+            || $user->families()->where('families.id', $account->family_id)->exists();
     }
 
     public function create(User $user, ?Family $family = null, ?bool $isPersonal = true): bool

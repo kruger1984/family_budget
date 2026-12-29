@@ -71,7 +71,7 @@ class AccountController extends Controller
 
     public function show(Account $account): JsonResponse
     {
-        $this->authorize('view', Account::class);
+        $this->authorize('view', $account);
 
         return ApiResponse::success(
             data: AccountResource::make($account)

@@ -16,6 +16,9 @@ return new class extends Migration
             $table->string('type')->default('expense')->after('name');
         });
 
+        // Transfers have no category, and the forms no longer allow clearing it.
+        DB::table('transactions')->where('type', 'transfer')->update(['category_id' => null]);
+
         // A root category and its children share the type used by most of their transactions.
         $incomeRootIds = DB::table('transactions')
             ->join('categories', 'categories.id', '=', 'transactions.category_id')

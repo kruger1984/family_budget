@@ -19,6 +19,8 @@ use App\QueryFilters\Sort;
 use App\QueryFilters\Type;
 use App\Support\Http\ApiResponse;
 use App\Support\ValueObjects\Money;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Pipeline\Pipeline;
@@ -41,8 +43,8 @@ class TransactionController extends Controller
         $user = $request->user();
         $activeFamily = $request->attributes->get('active_family');
 
-        $query = Transaction::query()->with(['category.parent', 'account'])->whereHas('account', function ($query) use ($user, $activeFamily): void {
-            $query->where(function ($q) use ($user, $activeFamily): void {
+        $inContext = function (Builder $query) use ($user, $activeFamily): void {
+            $query->where(function (Builder $q) use ($user, $activeFamily): void {
                 $q->where('user_id', $user->id)
                     ->whereNull('family_id');
 
@@ -50,7 +52,18 @@ class TransactionController extends Controller
                     $q->orWhere('family_id', $activeFamily->id);
                 }
             });
-        });
+        };
+
+        $query = Transaction::query()
+            ->with([
+                'category.parent',
+                // The sender of an incoming transfer may be inaccessible, so its name and balance must stay hidden.
+                'account' => fn (Relation $relation) => $relation->where(function (Builder $q) use ($user): void {
+                    $q->where(fn (Builder $personal) => $personal->where('user_id', $user->id)->whereNull('family_id'))
+                        ->orWhereIn('family_id', $user->families()->select('families.id'));
+                }),
+            ])
+            ->where(fn (Builder $q) => $q->whereHas('account', $inContext)->orWhereHas('targetAccount', $inContext));
 
         $transactions = resolve(Pipeline::class)
             ->send($query)
