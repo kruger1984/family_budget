@@ -33,6 +33,7 @@ class TransactionResource extends JsonResource
             'target_currency' => $this->target_currency?->value,
             'exchange_rate' => $this->exchange_rate,
             'description' => $this->description,
+            'occurred_at' => $this->occurred_at->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
             'account' => AccountResource::make($this->whenLoaded('account')),
             'target_account' => AccountResource::make($this->whenLoaded('targetAccount')),

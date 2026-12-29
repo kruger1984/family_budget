@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api;
 
+use App\Enums\CategoryType;
 use App\Rules\ValidParentRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class CategoryRequest extends FormRequest
 {
@@ -13,6 +15,7 @@ class CategoryRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['sometimes', 'required', Rule::enum(CategoryType::class)],
             'parent_id' => [
                 'nullable',
                 'exists:categories,id', new ValidParentRule],

@@ -14,7 +14,9 @@ use Exception;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class CategoryController extends Controller
 {
@@ -69,13 +71,17 @@ class CategoryController extends Controller
         );
     }
 
+    /**
+     * @throws Throwable
+     */
     public function update(UpdateCategoryRequest $request, Category $category): JsonResponse
     {
         $this->authorize('update', $category);
 
         $data = $request->validated();
 
-        $category->update($data);
+        // Changing the type also updates the children.
+        DB::transaction(fn (): bool => $category->update($data));
 
         return ApiResponse::success(
             data: CategoryResource::make($category->load('parent')),

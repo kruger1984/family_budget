@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * @property TransactionType $type
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property Currency|null $target_currency
  * @property Money $amount
  * @property Money|null $target_amount
+ * @property Carbon $occurred_at
  */
 #[ObservedBy(TransactionObserver::class)]
 
@@ -40,6 +42,7 @@ class Transaction extends Model
         'target_amount',
         'target_currency',
         'description',
+        'occurred_at',
     ];
 
     public function user(): BelongsTo
@@ -70,7 +73,15 @@ class Transaction extends Model
             'target_currency' => Currency::class,
             'amount' => MoneyCast::class,
             'target_amount' => MoneyCast::class.':target_currency',
+            'occurred_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(function (Transaction $transaction): void {
+            $transaction->occurred_at ??= now();
+        });
     }
 
     protected function getExchangeRateAttribute(): float|int

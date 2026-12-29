@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources\Categories\Tables;
 
+use App\Enums\CategoryType;
 use App\Filament\Resources\Families\FamilyResource;
 use App\Models\Category;
 use App\Models\Family;
@@ -28,6 +29,8 @@ class CategoriesTable
                     ->formatStateUsing(fn (string $state, $record): string => $record->parent_id ? '— '.$state : $state)
                     ->sortable()
                     ->searchable(),
+                TextColumn::make('type')
+                    ->badge(),
                 ViewColumn::make('icon_and_color')
                     ->label('Icon')
                     ->view('filament.tables.columns.category-icon'),
@@ -61,6 +64,8 @@ class CategoriesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                SelectFilter::make('type')
+                    ->options(CategoryType::class),
                 SelectFilter::make('families')
                     ->searchable()
                     ->preload()

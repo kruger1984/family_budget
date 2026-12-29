@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\CategoryType;
 use App\Models\Category;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -30,10 +31,16 @@ class CategoryFactory extends Factory
 
         return [
             'name' => $this->faker->word(),
+            'type' => CategoryType::Expense,
             'icon' => $this->faker->randomElement($icons),
             'color' => $this->faker->safeHexColor(),
             'parent_id' => null,
             'family_id' => null,
         ];
+    }
+
+    public function income(): static
+    {
+        return $this->state(['type' => CategoryType::Income]);
     }
 }

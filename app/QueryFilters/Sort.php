@@ -10,14 +10,15 @@ class Sort extends Filter
 {
     protected function applyFilter(Builder $builder): Builder
     {
-        $field = request('sort.field', 'created_at');
-        $order = request('sort.order', 'desc');
+        $field = request('sort.field') ?? 'occurred_at';
+        $order = request('sort.order') ?? 'desc';
 
-        return $builder->orderBy($field, $order);
+        // The id keeps pagination stable when the sorted values are equal.
+        return $builder->orderBy($field, $order)->orderBy('id', $order);
     }
 
-    protected function filterName(): string
+    protected function shouldApply(): bool
     {
-        return 'sort';
+        return true;
     }
 }

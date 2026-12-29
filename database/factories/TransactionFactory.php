@@ -43,6 +43,7 @@ class TransactionFactory extends Factory
             'currency' => $currency,
 
             'description' => $this->faker->sentence(),
+            'occurred_at' => now(),
         ];
     }
 

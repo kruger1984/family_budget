@@ -9,6 +9,8 @@ use App\Enums\TransactionType;
 use App\Models\Account;
 use App\Models\Transaction;
 use App\Support\ValueObjects\Money;
+use Carbon\CarbonInterface;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
@@ -95,29 +97,14 @@ class TransactionForm
                 ->relationship(
                     name: 'category',
                     titleAttribute: 'name',
-                    modifyQueryUsing: function (Builder $query, Get $get) {
-                        $userId = $get('user_id');
-
-                        return $query
-                            ->whereDoesntHave('children')
-                            ->where(function (Builder $q) use ($userId): void {
-                                $q->whereNull('family_id');
-
-                                if ($userId) {
-                                    $q->orWhereHas('family', function (Builder $f) use ($userId): void {
-                                        $f->whereHas('members', function (Builder $m) use ($userId): void {
-                                            $m->where('users.id', $userId);
-                                        });
-                                    });
-                                }
-                            });
-                    }
+                    modifyQueryUsing: fn (Builder $query, Get $get): Builder => self::filterCategories($query, $get, $type)
                 )
                 ->label('Category')
                 ->searchable()
                 ->preload()
                 ->required(),
 
+            self::getOccurredAtComponent(),
             TextInput::make('description')
                 ->label('Description'),
         ];
@@ -177,6 +164,7 @@ class TransactionForm
                         ->required()
                         ->disabled()
                         ->dehydrated(),
+                    self::getOccurredAtComponent(),
                 ]),
 
             Step::make('Recipient')
@@ -334,28 +322,14 @@ class TransactionForm
                     ->relationship(
                         name: 'category',
                         titleAttribute: 'name',
-                        modifyQueryUsing: function (Builder $query, Get $get) {
-                            $userId = $get('user_id');
-
-                            return $query
-                                ->whereDoesntHave('children')
-                                ->where(function (Builder $q) use ($userId): void {
-                                    $q->whereNull('family_id');
-
-                                    if ($userId) {
-                                        $q->orWhereHas('family', function (Builder $f) use ($userId): void {
-                                            $f->whereHas('members', function (Builder $m) use ($userId): void {
-                                                $m->where('users.id', $userId);
-                                            });
-                                        });
-                                    }
-                                });
-                        }
+                        modifyQueryUsing: fn (Builder $query, Get $get, ?Transaction $record): Builder => self::filterCategories($query, $get, $record?->type)
                     )
                     ->label('Category')
+                    ->visible(fn (?Transaction $record): bool => $record?->type !== TransactionType::Transfer)
                     ->searchable()
                     ->preload(),
 
+                self::getOccurredAtComponent(),
                 TextInput::make('description')
                     ->label('Details'),
             ]);
@@ -388,6 +362,35 @@ class TransactionForm
                 return new Money($amountInCents, $currency);
             })
             ->default(0);
+    }
+
+    private static function getOccurredAtComponent(): DateTimePicker
+    {
+        return DateTimePicker::make('occurred_at')
+            ->label('Date')
+            ->default(fn (): CarbonInterface => now())
+            ->maxDate(fn (): CarbonInterface => now()->addDay())
+            ->required();
+    }
+
+    private static function filterCategories(Builder $query, Get $get, ?TransactionType $type): Builder
+    {
+        $userId = $get('user_id');
+
+        return $query
+            ->whereDoesntHave('children')
+            ->when($type, fn (Builder $q) => $q->where('type', $type->value))
+            ->where(function (Builder $q) use ($userId): void {
+                $q->whereNull('family_id');
+
+                if ($userId) {
+                    $q->orWhereHas('family', function (Builder $f) use ($userId): void {
+                        $f->whereHas('members', function (Builder $m) use ($userId): void {
+                            $m->where('users.id', $userId);
+                        });
+                    });
+                }
+            });
     }
 
     private static function filterAccountsByUser(Builder $query, Get $get): Builder

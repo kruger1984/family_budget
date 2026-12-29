@@ -376,6 +376,7 @@ it('recalculates balances when the account and type are changed via API', functi
     $transaction = Transaction::factory()->create([
         'user_id' => $user->id,
         'account_id' => $account->id,
+        'category_id' => null,
         'type' => TransactionType::Expense,
         'amount' => new Money(1000, Currency::UAH),
     ]);
@@ -644,6 +645,7 @@ it('keeps the transaction and balance when an update or delete fails', function 
     $transaction = Transaction::factory()->create([
         'user_id' => $user->id,
         'account_id' => $account->id,
+        'category_id' => null,
         'type' => TransactionType::Expense,
         'amount' => new Money(1000, Currency::UAH),
     ]);
@@ -685,4 +687,223 @@ it('returns the parent color for the subcategory of listed transactions', functi
         ->assertJsonCount(2, 'data')
         ->assertJsonPath('data.0.category.color', '#112233')
         ->assertJsonPath('data.1.category.color', '#112233');
+});
+
+it('stores the transaction date in UTC', function (string $sent, string $stored): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $payload = [
+        'account_id' => $account->id,
+        'amount' => 1000,
+        'currency' => Currency::UAH->value,
+        'type' => TransactionType::Expense->value,
+    ];
+
+    $response = $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/transactions', [...$payload, 'occurred_at' => $sent])
+        ->assertCreated();
+    $id = $response->json('data.id');
+
+    $this->assertDatabaseHas('transactions', ['id' => $id, 'occurred_at' => $stored]);
+
+    // The returned value can be sent back unchanged, and an omitted one keeps the date.
+    $this->putJson("/api/v1/transactions/{$id}", [...$payload, 'occurred_at' => $response->json('data.occurred_at')])->assertOk();
+    $this->putJson("/api/v1/transactions/{$id}", $payload)->assertOk();
+
+    $this->assertDatabaseHas('transactions', ['id' => $id, 'occurred_at' => $stored]);
+})->with([
+    'offset' => ['2026-03-10T01:30:00+02:00', '2026-03-09 23:30:00'],
+    'UTC' => ['2026-03-10T10:00:00Z', '2026-03-10 10:00:00'],
+    'milliseconds' => ['2026-03-10T10:00:00.123Z', '2026-03-10 10:00:00'],
+    'milliseconds and offset' => ['2026-03-10T10:00:00.123+02:00', '2026-03-10 08:00:00'],
+]);
+
+it('uses the current time when the transaction date is omitted', function (): void {
+    $this->travelTo('2026-04-01 12:00:00');
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/transactions', [
+            'account_id' => $account->id,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'type' => TransactionType::Expense->value,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.occurred_at', '2026-04-01T12:00:00+00:00');
+});
+
+it('rejects an invalid transaction date', function (mixed $date): void {
+    $this->travelTo('2026-04-01 12:00:00');
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/transactions', [
+            'account_id' => $account->id,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'type' => TransactionType::Expense->value,
+            'occurred_at' => $date,
+        ])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['occurred_at']);
+})->with([
+    'null' => [null],
+    'no offset' => ['2026-03-10T10:00:00'],
+    'garbage' => ['yesterday'],
+    'array' => [['2026-03-10T10:00:00Z']],
+    'more than a day ahead' => ['2026-04-02T12:00:01Z'],
+    'more than a day ahead with milliseconds' => ['2026-04-03T12:00:00.000Z'],
+]);
+
+it('accepts a transaction date within a day ahead', function (): void {
+    $this->travelTo('2026-04-01 12:00:00');
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/transactions', [
+            'account_id' => $account->id,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'type' => TransactionType::Expense->value,
+            'occurred_at' => '2026-04-02T13:59:59+02:00',
+        ])
+        ->assertCreated();
+});
+
+it('does not change balances when only the transaction date is changed', function (): void {
+    $user = User::factory()->create();
+    [$source, $target] = Account::factory()->count(2)->create([
+        'user_id' => $user->id,
+        'family_id' => null,
+        'currency' => Currency::UAH,
+        'balance' => new Money(10000, Currency::UAH),
+    ]);
+    $transfer = Transaction::factory()->transfer()->create([
+        'user_id' => $user->id,
+        'account_id' => $source->id,
+        'target_account_id' => $target->id,
+        'amount' => new Money(1000, Currency::UAH),
+        'currency' => Currency::UAH,
+        'target_amount' => new Money(1000, Currency::UAH),
+        'target_currency' => Currency::UAH,
+    ]);
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson("/api/v1/transactions/{$transfer->id}", [
+            'account_id' => $source->id,
+            'target_account_id' => $target->id,
+            'type' => TransactionType::Transfer->value,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'target_amount' => 1000,
+            'target_currency' => Currency::UAH->value,
+            'occurred_at' => '2026-01-05T10:00:00Z',
+        ])
+        ->assertOk()
+        ->assertJsonPath('data.occurred_at', '2026-01-05T10:00:00+00:00');
+
+    expect($source->fresh()->balance->raw())->toBe(9000)
+        ->and($target->fresh()->balance->raw())->toBe(11000);
+});
+
+it('sorts and filters transactions by their date', function (array $query, array $expected): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null]);
+    $dates = ['a' => '2026-03-10 10:00:00', 'b' => '2026-03-12 23:30:00', 'c' => '2026-03-11 00:00:00', 'd' => '2026-03-11 00:00:00'];
+    $names = [];
+
+    foreach ($dates as $name => $date) {
+        $names[Transaction::factory()->create(['account_id' => $account->id, 'occurred_at' => $date])->id] = $name;
+    }
+
+    $data = $this->actingAs($user, 'sanctum')
+        ->getJson('/api/v1/transactions?'.http_build_query($query))
+        ->assertOk()
+        ->json('data');
+
+    expect(array_map(fn (array $item): string => $names[$item['id']], $data))->toBe($expected);
+})->with([
+    'newest first by default' => [[], ['b', 'd', 'c', 'a']],
+    'ascending' => [['sort' => ['field' => 'occurred_at', 'order' => 'asc']], ['a', 'c', 'd', 'b']],
+    'only from' => [['from' => '2026-03-11'], ['b', 'd', 'c']],
+    'only to' => [['to' => '2026-03-11'], ['d', 'c', 'a']],
+    'the whole last day' => [['from' => '2026-03-12', 'to' => '2026-03-12'], ['b']],
+    'another offset, inclusive' => [['from' => '2026-03-11T02:00:00+02:00', 'to' => '2026-03-11T02:00:00+02:00'], ['d', 'c']],
+    'unused filter.date_to does not fail' => [['filter' => ['date_from' => '2026-03-01', 'date_to' => '2026-03-02']], ['b', 'd', 'c', 'a']],
+]);
+
+it('rejects a category of another type', function (TransactionType $type): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $matching = Category::factory()->create(['type' => $type->value]);
+    $other = $type === TransactionType::Income ? Category::factory()->create() : Category::factory()->income()->create();
+    $payload = ['account_id' => $account->id, 'amount' => 1000, 'currency' => Currency::UAH->value, 'type' => $type->value];
+
+    $this->actingAs($user, 'sanctum');
+
+    $id = $this->postJson('/api/v1/transactions', [...$payload, 'category_id' => $matching->id])->assertCreated()->json('data.id');
+
+    $this->postJson('/api/v1/transactions', [...$payload, 'category_id' => $other->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['category_id']);
+    $this->putJson("/api/v1/transactions/{$id}", [...$payload, 'category_id' => $other->id])
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['category_id']);
+})->with([TransactionType::Expense, TransactionType::Income]);
+
+it('checks the current category when an update changes only the transaction type', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $transaction = Transaction::factory()->create(['user_id' => $user->id, 'account_id' => $account->id]);
+    $payload = ['account_id' => $account->id, 'amount' => 1000, 'currency' => Currency::UAH->value, 'type' => TransactionType::Income->value];
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson("/api/v1/transactions/{$transaction->id}", $payload)
+        ->assertUnprocessable()
+        ->assertJsonValidationErrors(['category_id']);
+
+    $this->putJson("/api/v1/transactions/{$transaction->id}", [...$payload, 'category_id' => null])->assertOk();
+
+    $this->actingAs(User::factory()->create(), 'sanctum')
+        ->putJson("/api/v1/transactions/{$transaction->id}", [...$payload, 'type' => TransactionType::Expense->value])
+        ->assertForbidden();
+});
+
+it('does not reveal the category type of an inaccessible transaction or category', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $foreignTransaction = Transaction::factory()->create();
+    $foreignCategory = Category::factory()->create(['family_id' => Family::factory()]);
+    $payload = ['account_id' => $account->id, 'amount' => 1000, 'currency' => Currency::UAH->value, 'type' => TransactionType::Income->value];
+
+    $this->actingAs($user, 'sanctum')
+        ->putJson("/api/v1/transactions/{$foreignTransaction->id}", $payload)
+        ->assertForbidden();
+
+    $this->postJson('/api/v1/transactions', [...$payload, 'category_id' => $foreignCategory->id])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.category_id', ['The selected category does not belong to the current family.']);
+});
+
+it('clears the category of a transfer', function (): void {
+    $user = User::factory()->create();
+    [$source, $target] = Account::factory()->count(2)->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+
+    $this->actingAs($user, 'sanctum')
+        ->postJson('/api/v1/transactions', [
+            'account_id' => $source->id,
+            'target_account_id' => $target->id,
+            'category_id' => Category::factory()->create()->id,
+            'type' => TransactionType::Transfer->value,
+            'amount' => 1000,
+            'currency' => Currency::UAH->value,
+            'target_amount' => 1000,
+            'target_currency' => Currency::UAH->value,
+        ])
+        ->assertCreated()
+        ->assertJsonPath('data.category_id', null);
 });

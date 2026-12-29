@@ -19,6 +19,7 @@ class TransactionsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->defaultSort('occurred_at', 'desc')
             ->columns([
                 TextColumn::make('user.name')
                     ->searchable(),
@@ -50,6 +51,10 @@ class TransactionsTable
                     ->sortable(),
                 TextColumn::make('category.name')
                     ->searchable(),
+                TextColumn::make('occurred_at')
+                    ->label('Date')
+                    ->dateTime()
+                    ->sortable(),
                 TextColumn::make('created_at')
                     ->dateTime()
                     ->sortable()

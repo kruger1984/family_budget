@@ -26,6 +26,7 @@ class CategoryResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'type' => $this->type->value,
             'icon' => $this->icon,
             'color' => $this->color ?? $parent?->color,
             'own_color' => $this->color,

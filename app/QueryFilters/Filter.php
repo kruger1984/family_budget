@@ -11,7 +11,7 @@ abstract class Filter
 {
     public function handle($request, Closure $next)
     {
-        if (! request()->has($this->filterName())) {
+        if (! $this->shouldApply()) {
             return $next($request);
         }
 
@@ -21,6 +21,11 @@ abstract class Filter
     }
 
     abstract protected function applyFilter(Builder $builder): Builder;
+
+    protected function shouldApply(): bool
+    {
+        return request()->has($this->filterName());
+    }
 
     protected function filterName(): string
     {

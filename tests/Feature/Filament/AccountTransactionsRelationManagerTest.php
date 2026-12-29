@@ -144,3 +144,31 @@ it('saves the account balance only when it was edited', function (array $data, i
     'untouched balance' => [[], 4000],
     'edited balance' => [['balance' => 70], 7000],
 ]);
+
+it('saves the transaction date entered in Kyiv time and rejects a category of another type', function (): void {
+    $this->travelTo('2026-04-01 12:00:00');
+    $user = User::factory()->create(['is_admin' => true]);
+    $account = Account::factory()->create(['user_id' => $user->id, 'family_id' => null, 'currency' => Currency::UAH]);
+    $data = ['user_id' => $user->id, 'amount' => 10, 'occurred_at' => '2026-03-10 10:00:00'];
+
+    $this->actingAs($user);
+
+    $page = Livewire::test(TransactionsRelationManager::class, ['ownerRecord' => $account, 'pageClass' => EditAccount::class]);
+
+    $page->callTableAction('income', data: [...$data, 'category_id' => Category::factory()->create()->id])
+        ->assertHasTableActionErrors(['category_id']);
+
+    $this->assertDatabaseCount('transactions', 0);
+
+    Livewire::test(TransactionsRelationManager::class, ['ownerRecord' => $account, 'pageClass' => EditAccount::class])
+        ->callTableAction('income', data: [...$data, 'category_id' => Category::factory()->income()->create()->id])
+        ->assertHasNoTableActionErrors();
+
+    $transaction = Transaction::query()->sole();
+    expect($transaction->occurred_at->toDateTimeString())->toBe('2026-03-10 08:00:00');
+
+    Livewire::test(TransactionsRelationManager::class, ['ownerRecord' => $account, 'pageClass' => EditAccount::class])
+        ->callTableAction('edit', $transaction, data: ['occurred_at' => '2026-03-11 10:00:00'])
+        ->assertHasNoTableActionErrors();
+    expect($transaction->fresh()->occurred_at->toDateTimeString())->toBe('2026-03-11 08:00:00');
+});
