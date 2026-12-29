@@ -17,7 +17,7 @@ it('does not return families of other users', function (): void {
     $otherUser->families()->attach($otherFamily->id, ['role' => Role::Owner]);
 
     $response = $this->actingAs($myUser, 'sanctum')
-        ->getJson('/api/families');
+        ->getJson('/api/v1/families');
 
     $response->assertOk()
         ->assertJsonCount(1, 'data')
@@ -35,7 +35,7 @@ it('returns a list of user families with their roles', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->getJson('/api/families');
+        ->getJson('/api/v1/families');
 
     $response->assertOk()
         ->assertJsonStructure([
@@ -71,7 +71,7 @@ it('requires a name to create a family (Validation)', function (): void {
     $user = User::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/families');
+        ->postJson('/api/v1/families');
 
     $response->assertStatus(422)
         ->assertJson([
@@ -87,7 +87,7 @@ it('can create a family and automatically assigns owner role (Logic & Contract)'
     $user = User::factory()->create(['name' => 'Олександр']);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->postJson('/api/families', [
+        ->postJson('/api/v1/families', [
             'name' => 'Родина Коваленків',
         ]);
 
@@ -135,7 +135,7 @@ it('cannot view a family the user does not belong to (Isolation)', function (): 
     $otherFamily = Family::factory()->create();
 
     $response = $this->actingAs($user, 'sanctum')
-        ->getJson("/api/families/$otherFamily->id");
+        ->getJson("/api/v1/families/$otherFamily->id");
 
     $response->assertStatus(403);
 });
@@ -148,7 +148,7 @@ it('can view its own family details (Contract)', function (): void {
     $user->families()->attach($family->id, ['role' => Role::Owner]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->getJson("/api/families/$family->id");
+        ->getJson("/api/v1/families/$family->id");
 
     $response->assertOk()
         ->assertJsonStructure([
@@ -181,7 +181,7 @@ it('prevents regular members from updating the family name (Authorization)', fun
     $user->families()->attach($family->id, ['role' => Role::Member]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->putJson("/api/families/$family->id", [
+        ->putJson("/api/v1/families/$family->id", [
             'name' => 'Нова назва',
         ]);
 
@@ -202,7 +202,7 @@ it('allows owner to update the family name (Logic)', function (): void {
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->putJson("/api/families/$family->id", [
+        ->putJson("/api/v1/families/$family->id", [
             'name' => 'Нова супер назва',
         ]);
 
@@ -217,7 +217,7 @@ it('prevents regular members from deleting the family (Authorization)', function
     $user->families()->attach($family->id, ['role' => Role::Member]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/families/$family->id");
+        ->deleteJson("/api/v1/families/$family->id");
 
     $response->assertStatus(403);
 
@@ -234,7 +234,7 @@ it('allows owner to delete the family and cleans up records (Logic)', function (
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
-        ->deleteJson("/api/families/$family->id");
+        ->deleteJson("/api/v1/families/$family->id");
 
     $response->assertNoContent();
 

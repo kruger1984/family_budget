@@ -113,3 +113,78 @@ it('recalculates balances when a transaction is updated', function (array $initi
     'just created model' => [false],
     'refetched model' => [true],
 ]);
+
+it('decreases the balance for an expense and restores it on delete', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(5000, Currency::UAH),
+    ]);
+
+    $transaction = Transaction::factory()->create([
+        'type' => TransactionType::Expense,
+        'account_id' => $account->id,
+        'user_id' => $user->id,
+        'amount' => new Money(1000, Currency::UAH),
+    ]);
+
+    $this->assertDatabaseHas('transactions', [
+        'id' => $transaction->id,
+        'type' => TransactionType::Expense->value,
+        'amount' => 1000,
+        'currency' => Currency::UAH->value,
+    ]);
+    expect($account->fresh()->balance->raw())->toBe(4000);
+
+    $transaction->delete();
+
+    $this->assertDatabaseMissing('transactions', ['id' => $transaction->id]);
+    expect($account->fresh()->balance->raw())->toBe(5000);
+});
+
+it('updates both balances for a transfer with currency conversion', function (): void {
+    $user = User::factory()->create();
+    $uahAccount = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(500000, Currency::UAH),
+    ]);
+    $usdAccount = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::USD,
+        'balance' => new Money(0, Currency::USD),
+    ]);
+
+    $transfer = Transaction::factory()->create([
+        'type' => TransactionType::Transfer,
+        'user_id' => $user->id,
+        'account_id' => $uahAccount->id,
+        'amount' => new Money(410000, Currency::UAH),
+        'target_account_id' => $usdAccount->id,
+        'target_amount' => new Money(10000, Currency::USD),
+    ]);
+
+    expect($uahAccount->fresh()->balance->raw())->toBe(90000)
+        ->and($usdAccount->fresh()->balance->raw())->toBe(10000)
+        ->and($transfer->exchange_rate)->toEqual(41.0);
+});
+
+it('recalculates the balance when only the amount is updated', function (): void {
+    $user = User::factory()->create();
+    $account = Account::factory()->create([
+        'user_id' => $user->id,
+        'currency' => Currency::UAH,
+        'balance' => new Money(5000, Currency::UAH),
+    ]);
+    $transaction = Transaction::factory()->create([
+        'type' => TransactionType::Expense,
+        'account_id' => $account->id,
+        'user_id' => $user->id,
+        'amount' => new Money(1000, Currency::UAH),
+    ]);
+
+    $transaction->update(['amount' => new Money(800, Currency::UAH)]);
+
+    expect($account->fresh()->balance->raw())->toBe(4200);
+});

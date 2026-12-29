@@ -135,21 +135,21 @@ Run all commands inside the container: `docker compose exec app bash`.
 
 ## 🔌 API
 
-Base prefix: `/api`. All routes except `POST /auth/social` require a Sanctum token (`Authorization: Bearer <token>`).
+Base prefix: `/api`. Resources are versioned (`/v1`), authentication is not. All routes except `POST /auth/social` require a Sanctum token (`Authorization: Bearer <token>`).
 
 | Method               | Route                                | Description                         |
 |:---------------------|:-------------------------------------|:------------------------------------|
 | `POST`               | `/auth/social`                       | Sign in with Google / Apple         |
 | `GET`                | `/auth/me`                           | Current user                        |
 | `POST`               | `/auth/logout`                       | Sign out                            |
-| `PUT` / `DELETE`     | `/profile`                           | Update / delete profile             |
-| `CRUD`               | `/families`                          | Families                            |
-| `POST`               | `/families/{family}/invitations`     | Create an invitation                |
-| `POST`               | `/families/join`                     | Join a family                       |
-| `DELETE`             | `/family-invitations/{invitation}`   | Revoke an invitation                |
-| `CRUD`               | `/accounts`                          | Accounts (family-scoped)            |
-| `CRUD`               | `/categories`                        | Categories (family-scoped)          |
-| `CRUD`               | `/transactions`                      | Transactions (family-scoped)        |
+| `PUT` / `DELETE`     | `/v1/profile`                        | Update / delete profile             |
+| `CRUD`               | `/v1/families`                       | Families                            |
+| `POST`               | `/v1/families/{family}/invitations`  | Create an invitation                |
+| `POST`               | `/v1/families/join`                  | Join a family                       |
+| `DELETE`             | `/v1/family-invitations/{invitation}`| Revoke an invitation                |
+| `CRUD`               | `/v1/accounts`                       | Accounts (family-scoped)            |
+| `CRUD`               | `/v1/categories`                     | Categories (family-scoped)          |
+| `CRUD`               | `/v1/transactions`                   | Transactions (family-scoped)        |
 
 ---
 
