@@ -24,6 +24,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Pipeline\Pipeline;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 class TransactionController extends Controller
 {
@@ -68,6 +69,9 @@ class TransactionController extends Controller
         );
     }
 
+    /**
+     * @throws Throwable
+     */
     public function store(TransactionRequest $request): JsonResponse
     {
         $data = $request->validated();
@@ -100,6 +104,9 @@ class TransactionController extends Controller
         );
     }
 
+    /**
+     * @throws Throwable
+     */
     public function update(TransactionRequest $request, Transaction $transaction): JsonResponse
     {
         $data = $request->validated();
@@ -128,6 +135,9 @@ class TransactionController extends Controller
         );
     }
 
+    /**
+     * @throws Throwable
+     */
     public function destroy(Transaction $transaction): Response
     {
         DB::transaction(function () use ($transaction): void {
