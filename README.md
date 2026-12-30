@@ -126,7 +126,7 @@ Run all commands inside the container: `docker compose exec app bash`.
 | Fix code style                          | `vendor/bin/pint`                  |
 | Static analysis                         | `vendor/bin/phpstan analyse`       |
 | Initial installation                    | `php artisan budget:install`       |
-| Recreate the database with demo data    | `php artisan budget:refresh`       |
+| Recreate the database (asks about demo data and an API token) | `php artisan budget:refresh` |
 | Vite dev server (hot reload)            | `bun run dev`                      |
 | Production frontend build               | `bun run build`                    |
 | Stop the containers                     | `docker compose down`              |
