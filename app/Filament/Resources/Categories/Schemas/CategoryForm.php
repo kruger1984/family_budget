@@ -15,6 +15,7 @@ use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class CategoryForm
 {
@@ -48,7 +49,14 @@ class CategoryForm
                 ColorPicker::make('color'),
 
                 Select::make('family_id')
-                    ->relationship('family', 'name')
+                    ->relationship(
+                        name: 'family',
+                        titleAttribute: 'name',
+                        // A deleted family stays selected, but cannot be chosen.
+                        modifyQueryUsing: fn (Builder $query, ?Category $record): Builder => $query
+                            ->withoutGlobalScopes([SoftDeletingScope::class])
+                            ->where(fn (Builder $q) => $q->whereNull('deleted_at')->orWhere('id', $record?->family_id))
+                    )
                     ->disabled(fn (string $operation, $record): bool => $operation === 'edit' && $record && $record->parent_id === null)
                     ->live(),
 
@@ -58,7 +66,9 @@ class CategoryForm
                         name: 'parent',
                         titleAttribute: 'name',
                         modifyQueryUsing: function (Builder $query, ?Category $record, Get $get): Builder {
-                            $query->whereNull('parent_id');
+                            // The relation includes deleted parents, so that subcategories keep their color.
+                            $query->whereNull('parent_id')
+                                ->where(fn (Builder $q) => $q->whereNull('deleted_at')->orWhere('id', $record?->parent_id));
 
                             if ($record instanceof Category) {
                                 $query->where('id', '!=', $record->id)->where('type', $record->type->value);

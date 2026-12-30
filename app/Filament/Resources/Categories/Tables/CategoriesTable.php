@@ -11,9 +11,12 @@ use App\Models\Family;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\ViewColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -40,7 +43,7 @@ class CategoriesTable
                         /** @var Family|null $family */
                         $family = $record->family;
 
-                        return $family->name ?? 'System';
+                        return $family->name ?? ($record->family_id ? 'Deleted family' : 'System');
                     })
                     ->badge()
                     ->color(fn (string $state): string => $state === 'System' ? 'gray' : 'info')
@@ -64,6 +67,7 @@ class CategoriesTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
+                TrashedFilter::make(),
                 SelectFilter::make('type')
                     ->options(CategoryType::class),
                 SelectFilter::make('families')
@@ -73,13 +77,14 @@ class CategoriesTable
             ])
             ->recordActions([
                 EditAction::make(),
-            ])
-            ->recordActions([
-                EditAction::make(),
+                RestoreAction::make()
+                    ->disabled(fn (Category $record): bool => $record->restoreBlocker() !== null)
+                    ->tooltip(fn (Category $record): ?string => $record->restoreBlocker()),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
                 ]),
             ]);
     }

@@ -20,7 +20,7 @@ class AccountCurrencyRule implements ValidationRule
             return;
         }
 
-        $account = Account::query()->whereKey((int) $this->accountId)->first();
+        $account = Account::withTrashed()->whereKey((int) $this->accountId)->first();
 
         // The controller answers 403 for inaccessible accounts, so do not reveal their currency here.
         if (! $account || ! request()->user()?->can('create', [Transaction::class, $account])) {

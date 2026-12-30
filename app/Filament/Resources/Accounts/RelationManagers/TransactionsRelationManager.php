@@ -49,6 +49,7 @@ class TransactionsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make('expense')
+                    ->hidden(fn (): bool => $this->isOwnerAccountDeleted())
                     ->label('Expense')
                     ->icon('heroicon-o-minus-circle')
                     ->color('danger')
@@ -59,6 +60,7 @@ class TransactionsRelationManager extends RelationManager
                     ->schema(TransactionForm::getSingleTransactionSchema(TransactionType::Expense)),
 
                 CreateAction::make('income')
+                    ->hidden(fn (): bool => $this->isOwnerAccountDeleted())
                     ->label('Income')
                     ->icon('heroicon-o-plus-circle')
                     ->color('success')
@@ -69,6 +71,7 @@ class TransactionsRelationManager extends RelationManager
                     ->schema(TransactionForm::getSingleTransactionSchema(TransactionType::Income)),
 
                 CreateAction::make('transfer')
+                    ->hidden(fn (): bool => $this->isOwnerAccountDeleted())
                     ->label('Transfer')
                     ->icon('heroicon-o-arrows-right-left')
                     ->color('info')
@@ -89,6 +92,14 @@ class TransactionsRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return TransactionForm::configure($schema);
+    }
+
+    private function isOwnerAccountDeleted(): bool
+    {
+        /** @var Account $account */
+        $account = $this->getOwnerRecord();
+
+        return $account->trashed();
     }
 
     /**

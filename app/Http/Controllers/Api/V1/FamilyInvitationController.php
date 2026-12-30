@@ -42,6 +42,7 @@ class FamilyInvitationController extends Controller
 
         $invitation = FamilyInvitation::query()->where('code', $validated['code'])
             ->where('expires_at', '>', now())
+            ->whereHas('family')
             ->first();
 
         if (! $invitation) {
@@ -72,6 +73,8 @@ class FamilyInvitationController extends Controller
 
     public function destroy(FamilyInvitation $invitation): JsonResponse
     {
+        abort_if($invitation->family === null, 404);
+
         $this->authorize('update', $invitation->family);
 
         $invitation->delete();

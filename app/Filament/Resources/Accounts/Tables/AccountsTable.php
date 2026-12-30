@@ -10,7 +10,10 @@ use App\Models\Account;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Tables\Table;
 
 class AccountsTable
@@ -23,6 +26,7 @@ class AccountsTable
                     ->searchable(),
                 TextColumn::make('family.name')
                     ->label('Семья')
+                    ->placeholder(fn (Account $record): ?string => $record->family_id ? 'Deleted family' : null)
                     ->url(
                         fn (Account $record): ?string => $record->family ? FamilyResource::getUrl(
                             'edit',
@@ -57,14 +61,16 @@ class AccountsTable
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                //
+                TrashedFilter::make(),
             ])
             ->recordActions([
                 EditAction::make(),
+                RestoreAction::make(),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
                 ]),
             ]);
     }

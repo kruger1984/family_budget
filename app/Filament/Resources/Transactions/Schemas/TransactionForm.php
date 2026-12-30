@@ -259,9 +259,10 @@ class TransactionForm
                     ->relationship(
                         name: 'account',
                         titleAttribute: 'name',
-                        modifyQueryUsing: fn (Builder $query, Get $get): Builder => self::filterAccountsByUser(
+                        modifyQueryUsing: fn (Builder $query, Get $get, ?Transaction $record): Builder => self::filterAccountsByUser(
                             $query,
-                            $get
+                            $get,
+                            $record
                         )
                     )
                     ->label(
@@ -290,9 +291,11 @@ class TransactionForm
                         ->relationship(
                             name: 'targetAccount',
                             titleAttribute: 'name',
-                            modifyQueryUsing: fn (Builder $query, Get $get): Builder => self::filterAccountsByUser(
+                            modifyQueryUsing: fn (Builder $query, Get $get, ?Transaction $record): Builder => self::filterAccountsByUser(
                                 $query,
-                                $get
+                                $get,
+                                $record,
+                                'target_account_id'
                             )
                         )
                         ->label("Recipient's account")
@@ -323,7 +326,7 @@ class TransactionForm
                     ->relationship(
                         name: 'category',
                         titleAttribute: 'name',
-                        modifyQueryUsing: fn (Builder $query, Get $get, ?Transaction $record): Builder => self::filterCategories($query, $get, $record?->type)
+                        modifyQueryUsing: fn (Builder $query, Get $get, ?Transaction $record): Builder => self::filterCategories($query, $get, $record?->type, $record)
                     )
                     ->label('Category')
                     ->visible(fn (?Transaction $record): bool => $record?->type !== TransactionType::Transfer)
@@ -375,15 +378,16 @@ class TransactionForm
             ->required();
     }
 
-    private static function filterCategories(Builder $query, Get $get, ?TransactionType $type): Builder
+    private static function filterCategories(Builder $query, Get $get, ?TransactionType $type, ?Transaction $record = null): Builder
     {
         $userId = $get('user_id');
 
-        return $query
+        return self::withoutTrashedExcept($query, $record?->category_id)
             ->whereDoesntHave('children')
             ->when($type, fn (Builder $q) => $q->where('type', $type->value))
-            ->where(function (Builder $q) use ($userId): void {
+            ->where(function (Builder $q) use ($userId, $record): void {
                 $q->whereNull('family_id');
+                self::orCurrent($q, $userId, $record, 'category_id');
 
                 if ($userId) {
                     $q->orWhereHas('family', function (Builder $f) use ($userId): void {
@@ -395,7 +399,7 @@ class TransactionForm
             });
     }
 
-    private static function filterAccountsByUser(Builder $query, Get $get): Builder
+    private static function filterAccountsByUser(Builder $query, Get $get, ?Transaction $record = null, string $field = 'account_id'): Builder
     {
         $userId = $get('user_id');
 
@@ -403,14 +407,37 @@ class TransactionForm
             return $query->whereRaw('1 = 0');
         }
 
-        return $query->where(function (Builder $q) use ($userId): void {
-            $q->where('user_id', $userId)
+        return self::withoutTrashedExcept($query, $record?->getAttribute($field))->where(function (Builder $q) use ($userId, $record, $field): void {
+            self::orCurrent($q, $userId, $record, $field);
+            $q->orWhere('user_id', $userId)
                 ->orWhereHas('family', function (Builder $q) use ($userId): void {
                     $q->whereHas('members', function (Builder $q) use ($userId): void {
                         $q->where('users.id', $userId);
                     });
                 });
         });
+    }
+
+    /**
+     * The family of the current record may be deleted, so keep the record available while the user is the same.
+     */
+    private static function orCurrent(Builder $query, mixed $userId, ?Transaction $record, string $field): void
+    {
+        $currentId = $record?->getAttribute($field);
+
+        if ($currentId && (int) $userId === (int) $record->getAttribute('user_id')) {
+            $query->orWhere($query->qualifyColumn('id'), $currentId);
+        }
+    }
+
+    /**
+     * The relations include deleted records, but only the one the transaction already has may stay selected.
+     */
+    private static function withoutTrashedExcept(Builder $query, ?int $currentId): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->whereNull($q->qualifyColumn('deleted_at'))
+            ->when($currentId, fn (Builder $current) => $current->orWhere($q->qualifyColumn('id'), $currentId)));
     }
 
     private static function autoFillCurrency(Set $set, ?string $accountId, string $currencyField): void
@@ -422,7 +449,7 @@ class TransactionForm
         }
 
         /** @var Account|null $account */
-        $account = Account::query()->find($accountId);
+        $account = Account::withTrashed()->find($accountId);
         if ($account) {
             /** @var Currency|string $currencyObj */
             $currencyObj = $account->currency;

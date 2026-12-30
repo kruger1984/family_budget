@@ -14,6 +14,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 class AccountForm
 {
@@ -24,7 +26,14 @@ class AccountForm
                 TextInput::make('name')
                     ->required(),
                 Select::make('family_id')
-                    ->relationship('family', 'name')
+                    ->relationship(
+                        name: 'family',
+                        titleAttribute: 'name',
+                        // A deleted family stays selected, but cannot be chosen.
+                        modifyQueryUsing: fn (Builder $query, ?Account $record): Builder => $query
+                            ->withoutGlobalScopes([SoftDeletingScope::class])
+                            ->where(fn (Builder $q) => $q->whereNull('deleted_at')->orWhere('id', $record?->family_id))
+                    )
                     ->label('Family')
                     ->live()
                     ->hidden(fn ($livewire): bool => $livewire instanceof RelationManager)

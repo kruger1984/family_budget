@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Categories\Pages;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Models\Category;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Resources\Pages\EditRecord;
 
 class EditCategory extends EditRecord
@@ -36,6 +37,9 @@ class EditCategory extends EditRecord
     {
         return [
             DeleteAction::make(),
+            RestoreAction::make()
+                ->disabled(fn (Category $record): bool => $record->restoreBlocker() !== null)
+                ->tooltip(fn (Category $record): ?string => $record->restoreBlocker()),
         ];
     }
 

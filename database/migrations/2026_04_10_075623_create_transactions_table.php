@@ -23,7 +23,7 @@ return new class extends Migration
             $table->integer('target_amount')->nullable();
             $table->string('target_currency', 3)->nullable();
 
-            $table->foreignId('category_id')->nullable()->constrained()->cascadeOnDelete();
+            $table->foreignId('category_id')->nullable()->constrained()->nullOnDelete();
             $table->string('description')->nullable();
             $table->timestamps();
         });

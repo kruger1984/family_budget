@@ -52,17 +52,17 @@ class Transaction extends Model
 
     public function account(): BelongsTo
     {
-        return $this->belongsTo(Account::class);
+        return $this->belongsTo(Account::class)->withTrashed();
     }
 
     public function targetAccount(): BelongsTo
     {
-        return $this->belongsTo(Account::class, 'target_account_id');
+        return $this->belongsTo(Account::class, 'target_account_id')->withTrashed();
     }
 
     public function category(): BelongsTo
     {
-        return $this->belongsTo(Category::class);
+        return $this->belongsTo(Category::class)->withTrashed();
     }
 
     protected function casts(): array
