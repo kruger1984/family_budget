@@ -8,6 +8,7 @@ use App\Enums\CategoryType;
 use App\Enums\TransactionType;
 use App\Exceptions\CategoryChildFamilyException;
 use App\Exceptions\CategoryNestingException;
+use App\Exceptions\CategoryRestoreException;
 use App\Exceptions\CategoryTypeException;
 use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,15 +16,23 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
  * @property CategoryType $type
+ * @property Carbon|null $deleted_at
  */
 class Category extends Model
 {
     /** @use HasFactory<CategoryFactory> */
     use HasFactory;
+
+    use SoftDeletes {
+        restore as private restoreModel;
+    }
 
     protected $fillable = [
         'name',
@@ -40,7 +49,7 @@ class Category extends Model
 
     public function parent(): BelongsTo
     {
-        return $this->belongsTo(self::class, 'parent_id');
+        return $this->belongsTo(self::class, 'parent_id')->withTrashed();
     }
 
     public function children(): HasMany
@@ -62,9 +71,78 @@ class Category extends Model
             ->whereNotIn('type', [TransactionType::Transfer->value, $type->value])
             ->where(function (Builder $query): void {
                 $query->where('category_id', $this->id)
-                    ->orWhereIn('category_id', self::query()->select('id')->where('parent_id', $this->id));
+                    ->orWhereIn('category_id', self::withTrashed()->select('id')->where('parent_id', $this->id));
             })
             ->exists();
+    }
+
+    /**
+     * Delete the category together with its subcategories.
+     */
+    public function delete(): ?bool
+    {
+        return DB::transaction(function (): ?bool {
+            /** @var Category|null $current */
+            $current = self::withTrashed()->lockForUpdate()->find($this->id);
+
+            // Subcategories are restored by the deletion date, so deleting again must not change it.
+            if ($current?->trashed() && ! $this->isForceDeleting()) {
+                $this->setAttribute('deleted_at', $current->deleted_at)->syncOriginalAttribute('deleted_at');
+
+                return true;
+            }
+
+            return parent::delete();
+        });
+    }
+
+    /**
+     * Restore the category together with the subcategories that were deleted with it.
+     */
+    public function restore(): bool
+    {
+        return DB::transaction(fn (): bool => $this->restoreModel());
+    }
+
+    /**
+     * Why the category cannot be restored, or null if it can.
+     */
+    public function restoreBlocker(): ?string
+    {
+        if (! $this->trashed()) {
+            return null;
+        }
+
+        if (! $this->parent_id) {
+            $hasDuplicateNames = self::onlyTrashed()
+                ->select('name')
+                ->where('parent_id', $this->id)
+                ->where('deleted_at', $this->deleted_at)
+                ->groupBy('name')
+                ->havingRaw('COUNT(*) > 1')
+                ->exists();
+
+            return $hasDuplicateNames ? 'Some of its deleted subcategories have the same name.' : null;
+        }
+
+        /** @var Category|null $parent */
+        $parent = self::query()->find($this->parent_id);
+
+        if (! $parent) {
+            return 'Restore the parent category first.';
+        }
+
+        if ($parent->parent_id !== null) {
+            return 'The parent category is now a subcategory itself.';
+        }
+
+        $nameIsTaken = $parent->children()
+            ->where('name', $this->name)
+            ->where('family_id', $this->family_id)
+            ->whereKeyNot($this->id)
+            ->exists();
+
+        return $nameIsTaken ? 'The parent category already has a subcategory with this name.' : null;
     }
 
     protected function casts(): array
@@ -85,7 +163,7 @@ class Category extends Model
                 );
 
                 /** @var Category|null $parent */
-                $parent = self::query()->find($category->parent_id);
+                $parent = self::withTrashed()->find($category->parent_id);
                 throw_if(
                     $parent && $parent->parent_id !== null,
                     CategoryNestingException::class,
@@ -112,8 +190,28 @@ class Category extends Model
 
         static::saved(function (Category $category): void {
             if ($category->wasChanged('type')) {
-                $category->children()->update(['type' => $category->type->value]);
+                self::withTrashed()->where('parent_id', $category->id)->update(['type' => $category->type->value]);
             }
+        });
+
+        static::deleted(function (Category $category): void {
+            if (! $category->isForceDeleting()) {
+                $category->children()->update(['deleted_at' => $category->deleted_at]);
+            }
+        });
+
+        static::restoring(function (Category $category): void {
+            $blocker = $category->restoreBlocker();
+
+            throw_if($blocker !== null, CategoryRestoreException::class, $blocker);
+        });
+
+        static::restored(function (Category $category): void {
+            // Subcategories deleted earlier on their own have another date and stay deleted.
+            self::onlyTrashed()
+                ->where('parent_id', $category->id)
+                ->where('deleted_at', $category->getPrevious()['deleted_at'] ?? null)
+                ->restore();
         });
     }
 

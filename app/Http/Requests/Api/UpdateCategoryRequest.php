@@ -26,7 +26,9 @@ class UpdateCategoryRequest extends FormRequest
             'type' => ['sometimes', 'required', Rule::enum(CategoryType::class)],
             'parent_id' => [
                 'nullable',
-                'exists:categories,id', new ValidParentRule],
+                Rule::exists('categories', 'id')->withoutTrashed(),
+                new ValidParentRule,
+            ],
             'icon' => ['nullable', 'string'],
             'color' => ['nullable', 'string', 'regex:/^#([a-f0-9]{6}|[a-f0-9]{3})$/i'],
         ];

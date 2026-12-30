@@ -10,8 +10,10 @@ use App\Models\Category;
 use App\Models\Transaction;
 use App\Rules\AccountCurrencyRule;
 use App\Rules\ParentCategoryRule;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 use Illuminate\Validation\Validator;
 
 class TransactionRequest extends FormRequest
@@ -31,9 +33,9 @@ class TransactionRequest extends FormRequest
         $requiredForTransfer = Rule::requiredIf($this->input('type') === TransactionType::Transfer->value);
 
         return [
-            'account_id' => ['required', 'integer', 'exists:accounts,id'],
-            'target_account_id' => [$requiredForTransfer, 'nullable', 'integer', 'exists:accounts,id', 'different:account_id'],
-            'category_id' => ['nullable', 'integer', 'exists:categories,id', new ParentCategoryRule],
+            'account_id' => ['required', 'integer', $this->existsOrUnchanged('accounts', 'account_id')],
+            'target_account_id' => [$requiredForTransfer, 'nullable', 'integer', $this->existsOrUnchanged('accounts', 'target_account_id'), 'different:account_id'],
+            'category_id' => ['nullable', 'integer', $this->existsOrUnchanged('categories', 'category_id'), new ParentCategoryRule($this->currentId('category_id'))],
             'type' => ['required', Rule::enum(TransactionType::class)],
             'amount' => ['required', 'integer', 'min:1', 'max:'.self::MAX_AMOUNT],
             'currency' => ['required', Rule::enum(Currency::class), new AccountCurrencyRule($this->input('account_id'))],
@@ -84,6 +86,31 @@ class TransactionRequest extends FormRequest
     }
 
     /**
+     * Deleted records cannot be selected, but a transaction may keep the one it already has.
+     */
+    private function existsOrUnchanged(string $table, string $field): Exists
+    {
+        $currentId = $this->currentId($field);
+
+        return Rule::exists($table, 'id')->where(function (Builder $query) use ($currentId): void {
+            $query->whereNull('deleted_at')
+                ->when($currentId, fn (Builder $q) => $q->orWhere('id', $currentId));
+        });
+    }
+
+    /**
+     * The related id the edited transaction already has, if the user may edit it.
+     */
+    private function currentId(string $field): ?int
+    {
+        $transaction = $this->route('transaction');
+
+        return $transaction instanceof Transaction && $this->user()?->can('update', $transaction)
+            ? $transaction->getAttribute($field)
+            : null;
+    }
+
+    /**
      * Check the resulting transaction, because an update may change the type and omit the category.
      */
     private function ensureCategoryMatchesType(Validator $validator): void
@@ -100,7 +127,7 @@ class TransactionRequest extends FormRequest
         }
 
         $currentCategoryId = $transaction instanceof Transaction ? $transaction->category_id : null;
-        $category = Category::query()->find($this->has('category_id') ? $this->input('category_id') : $currentCategoryId);
+        $category = Category::withTrashed()->find($this->has('category_id') ? $this->input('category_id') : $currentCategoryId);
 
         if ($category && $category->type->value !== $this->input('type')) {
             $validator->errors()->add('category_id', 'The category type must match the transaction type.');

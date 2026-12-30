@@ -238,7 +238,5 @@ it('allows owner to delete the family and cleans up records (Logic)', function (
 
     $response->assertNoContent();
 
-    $this->assertDatabaseMissing('families', [
-        'id' => $family->id,
-    ]);
+    $this->assertSoftDeleted($family);
 });

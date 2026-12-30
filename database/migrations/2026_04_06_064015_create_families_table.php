@@ -15,6 +15,7 @@ return new class extends Migration
             $table->string('name');
             $table->foreignId('owner_id')->constrained('users', column: 'id')->cascadeOnDelete();
             $table->timestamps();
+            $table->softDeletes();
         });
 
     }

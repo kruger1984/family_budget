@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('currency', 3)->default(Currency::UAH);
             $table->integer('balance')->default(0);
             $table->timestamps();
+            $table->softDeletes();
         });
     }
 

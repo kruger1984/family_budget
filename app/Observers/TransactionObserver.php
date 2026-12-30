@@ -67,6 +67,7 @@ class TransactionObserver
             return;
         }
 
-        Account::query()->whereKey($accountId)->increment('balance', $cents);
+        // A deleted account can be restored, so its balance must stay correct.
+        Account::withTrashed()->whereKey($accountId)->increment('balance', $cents);
     }
 }

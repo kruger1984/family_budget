@@ -44,7 +44,7 @@ class TransactionController extends Controller
         $activeFamily = $request->attributes->get('active_family');
 
         $inContext = function (Builder $query) use ($user, $activeFamily): void {
-            $query->where(function (Builder $q) use ($user, $activeFamily): void {
+            $query->whereNull('deleted_at')->where(function (Builder $q) use ($user, $activeFamily): void {
                 $q->where('user_id', $user->id)
                     ->whereNull('family_id');
 
@@ -201,7 +201,7 @@ class TransactionController extends Controller
      */
     private function authorizeAccounts(int|string|null ...$accountIds): void
     {
-        foreach (Account::query()->findMany(array_filter($accountIds)) as $account) {
+        foreach (Account::withTrashed()->findMany(array_filter($accountIds)) as $account) {
             $this->authorize('create', [Transaction::class, $account]);
         }
     }
