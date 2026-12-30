@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\Api;
 
 use App\Models\Transaction;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -35,6 +36,12 @@ class TransactionResource extends JsonResource
             'description' => $this->description,
             'occurred_at' => $this->occurred_at->toIso8601String(),
             'created_at' => $this->created_at->toIso8601String(),
+            // Null when the author has been erased.
+            'user' => $this->whenLoaded('user', fn (User $user): array => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'is_deleted' => $user->trashed(),
+            ]),
             'account' => AccountResource::make($this->whenLoaded('account')),
             'target_account' => AccountResource::make($this->whenLoaded('targetAccount')),
             'category' => CategoryResource::make($this->whenLoaded('category')),

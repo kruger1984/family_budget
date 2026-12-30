@@ -35,6 +35,7 @@ class AccountsTable
                     )
                     ->searchable(),
                 TextColumn::make('user.name')
+                    ->formatStateUsing(fn (string $state, Account $record): string => $record->user?->adminLabel() ?? $state)
                     ->url(
                         fn (Account $record): ?string => $record->user ? UserResource::getUrl(
                             'edit',

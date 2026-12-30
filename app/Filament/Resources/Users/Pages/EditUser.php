@@ -8,6 +8,7 @@ use App\Filament\Resources\Users\UserResource;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
+use Filament\Actions\RestoreAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -47,6 +48,7 @@ class EditUser extends EditRecord
                         ->send();
                 }),
             DeleteAction::make(),
+            RestoreAction::make(),
         ];
     }
 }

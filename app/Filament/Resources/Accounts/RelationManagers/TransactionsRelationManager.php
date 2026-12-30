@@ -9,6 +9,7 @@ use App\Enums\TransactionType;
 use App\Filament\Resources\Accounts\Pages\EditAccount;
 use App\Filament\Resources\Transactions\Schemas\TransactionForm;
 use App\Models\Account;
+use App\Models\Transaction;
 use App\Support\ValueObjects\Money;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -37,6 +38,8 @@ class TransactionsRelationManager extends RelationManager
                 TextColumn::make('category.name')
                     ->searchable(),
                 TextColumn::make('user.name')
+                    ->formatStateUsing(fn (string $state, Transaction $record): string => $record->user?->adminLabel() ?? $state)
+                    ->placeholder('Deleted user')
                     ->searchable(),
                 TextColumn::make('occurred_at')
                     ->label('Date')
