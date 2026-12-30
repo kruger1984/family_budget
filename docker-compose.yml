@@ -21,6 +21,25 @@ services:
         networks:
             - fb_network
 
+    scheduler:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        command: php artisan schedule:work
+        restart: unless-stopped
+        environment:
+          - XDEBUG_MODE=off
+          - HOME=/tmp
+        container_name: fb_scheduler
+        user: "1000:1000"
+        working_dir: /var/www
+        volumes:
+            - ./:/var/www
+        depends_on:
+            - mysql
+        networks:
+            - fb_network
+
     mysql:
         image: mysql:8.0
         container_name: fb_mysql

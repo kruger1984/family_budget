@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Prunable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -30,6 +31,11 @@ class User extends Authenticatable
     use SoftDeletes {
         restore as private restoreModel;
     }
+
+    /**
+     * Retries for deadlocks between users who share families and are deleted or restored at the same time.
+     */
+    private const int DEADLOCK_ATTEMPTS = 3;
 
     /**
      * How long a deleted user can come back before the data is erased.
@@ -110,7 +116,7 @@ class User extends Authenticatable
             Family::query()->where('owner_id', $this->id)->update(['deleted_at' => $this->deleted_at]);
 
             return $deleted;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /**
@@ -136,7 +142,7 @@ class User extends Authenticatable
             }
 
             return $restored;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 
     /**
@@ -154,7 +160,7 @@ class User extends Authenticatable
     {
         return DB::transaction(fn (): ?bool => $this->prunable()->whereKey($this->id)->lockForUpdate()->exists()
             ? $this->forceDelete()
-            : false);
+            : false, self::DEADLOCK_ATTEMPTS);
     }
 
     protected function casts(): array
@@ -174,11 +180,16 @@ class User extends Authenticatable
 
     private function handOverFamilies(): void
     {
-        Family::query()->where('owner_id', $this->id)->lockForUpdate()->get()
+        // Erasing the owner erases their families, so by then the deleted ones need a new owner too.
+        Family::withTrashed()
+            ->unless($this->isForceDeleting(), fn (Builder $query) => $query->whereNull('deleted_at'))
+            ->where('owner_id', $this->id)
+            ->lockForUpdate()
+            ->get()
             ->each(function (Family $family): void {
                 $successor = $family->successor();
 
-                if ($successor) {
+                if ($successor instanceof User) {
                     $family->transferTo($successor);
                 }
             });
@@ -187,6 +198,7 @@ class User extends Authenticatable
     private function restoreFamilies(Carbon $deletedAt): void
     {
         $families = Family::withTrashed()
+            ->with(['owner' => fn (Relation $relation) => $relation->lockForUpdate()])
             ->where(fn (Builder $query) => $query
                 ->where('owner_id', $this->id)
                 ->orWhereIn('id', FamilyUser::query()->select('family_id')->where('user_id', $this->id)))
@@ -196,9 +208,11 @@ class User extends Authenticatable
         foreach ($families as $family) {
             $isOwner = $family->owner_id === $this->id;
             $ownerDeletedAt = $isOwner ? $deletedAt : $family->owner?->deleted_at;
-
             // A family deleted on its own has another date and stays deleted.
-            if ($ownerDeletedAt === null || ($family->trashed() && ! $ownerDeletedAt->equalTo($family->deleted_at))) {
+            if ($ownerDeletedAt === null) {
+                continue;
+            }
+            if ($family->trashed() && ! $ownerDeletedAt->equalTo($family->deleted_at)) {
                 continue;
             }
 
@@ -227,6 +241,8 @@ class User extends Authenticatable
             ->where(fn (Builder $query) => $query
                 ->where(fn (Builder $q) => $q->whereIn('account_id', $accountIds)->whereNotIn('target_account_id', $accountIds))
                 ->orWhere(fn (Builder $q) => $q->whereNotIn('account_id', $accountIds)->whereIn('target_account_id', $accountIds)))
+            ->with('targetAccount')
+            ->lockForUpdate()
             ->eachById(function (Transaction $transaction) use ($accountIds): void {
                 $remainingSide = $accountIds->contains($transaction->account_id)
                     ? [
