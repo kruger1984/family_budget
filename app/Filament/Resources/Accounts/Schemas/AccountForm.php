@@ -7,6 +7,7 @@ namespace App\Filament\Resources\Accounts\Schemas;
 use App\Enums\AccountType;
 use App\Enums\Currency;
 use App\Models\Account;
+use App\Models\User;
 use App\Support\ValueObjects\Money;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
@@ -47,7 +48,14 @@ class AccountForm
                     ]),
 
                 Select::make('user_id')
-                    ->relationship('user', 'name')
+                    ->relationship(
+                        name: 'user',
+                        titleAttribute: 'name',
+                        // A deleted user stays selected, but cannot be chosen.
+                        modifyQueryUsing: fn (Builder $query, ?Account $record): Builder => $query
+                            ->where(fn (Builder $q) => $q->whereNull('deleted_at')->orWhere('id', $record?->user_id))
+                    )
+                    ->getOptionLabelFromRecordUsing(fn (User $record): string => $record->adminLabel())
                     ->label('User')
                     ->live()
                     ->hidden(fn ($livewire): bool => $livewire instanceof RelationManager)

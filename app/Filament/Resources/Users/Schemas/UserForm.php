@@ -20,6 +20,8 @@ class UserForm
                 TextInput::make('email')
                     ->label('Email address')
                     ->email()
+                    ->unique()
+                    ->validationMessages(['unique' => 'This email is already taken, possibly by a deleted user.'])
                     ->required(),
                 DateTimePicker::make('email_verified_at'),
                 TextInput::make('password')

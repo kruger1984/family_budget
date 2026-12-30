@@ -23,6 +23,8 @@ use Illuminate\Support\Carbon;
  * @property Money $amount
  * @property Money|null $target_amount
  * @property Carbon $occurred_at
+ * @property-read User|null $user
+ * @property-read Account|null $targetAccount
  */
 #[ObservedBy(TransactionObserver::class)]
 
@@ -47,7 +49,7 @@ class Transaction extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function account(): BelongsTo

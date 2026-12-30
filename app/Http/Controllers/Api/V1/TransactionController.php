@@ -57,6 +57,7 @@ class TransactionController extends Controller
         $query = Transaction::query()
             ->with([
                 'category.parent',
+                'user',
                 // The sender of an incoming transfer may be inaccessible, so its name and balance must stay hidden.
                 'account' => fn (Relation $relation) => $relation->where(function (Builder $q) use ($user): void {
                     $q->where(fn (Builder $personal) => $personal->where('user_id', $user->id)->whereNull('family_id'))
@@ -114,7 +115,7 @@ class TransactionController extends Controller
         $this->authorize('view', $transaction);
 
         return ApiResponse::success(
-            data: TransactionResource::make($transaction)
+            data: TransactionResource::make($transaction->load('user'))
         );
     }
 
@@ -192,7 +193,7 @@ class TransactionController extends Controller
     private function loadAccounts(Transaction $transaction): Transaction
     {
         return $transaction->load(
-            $transaction->type === TransactionType::Transfer ? ['account', 'targetAccount'] : ['account']
+            $transaction->type === TransactionType::Transfer ? ['user', 'account', 'targetAccount'] : ['user', 'account']
         );
     }
 

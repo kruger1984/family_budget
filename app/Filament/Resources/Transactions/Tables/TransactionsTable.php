@@ -22,6 +22,8 @@ class TransactionsTable
             ->defaultSort('occurred_at', 'desc')
             ->columns([
                 TextColumn::make('user.name')
+                    ->formatStateUsing(fn (string $state, Transaction $record): string => $record->user?->adminLabel() ?? $state)
+                    ->placeholder('Deleted user')
                     ->searchable(),
                 TextColumn::make('type')
                     ->badge()

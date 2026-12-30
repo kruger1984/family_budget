@@ -8,6 +8,7 @@ use App\Enums\Currency;
 use App\Enums\TransactionType;
 use App\Models\Account;
 use App\Models\Transaction;
+use App\Models\User;
 use App\Support\ValueObjects\Money;
 use Carbon\CarbonInterface;
 use Filament\Forms\Components\DateTimePicker;
@@ -33,7 +34,12 @@ class TransactionForm
                 ->state($type->name),
 
             Select::make('user_id')
-                ->relationship('user', 'name')
+                ->relationship(
+                    name: 'user',
+                    titleAttribute: 'name',
+                    modifyQueryUsing: fn (Builder $query, ?Transaction $record): Builder => self::withoutTrashedExcept($query, $record?->user_id)
+                )
+                ->getOptionLabelFromRecordUsing(fn (User $record): string => $record->adminLabel())
                 ->label('User')
                 ->default(auth()->id())
                 ->required()
@@ -119,7 +125,12 @@ class TransactionForm
                 ->icon('heroicon-o-arrow-up-right')
                 ->schema([
                     Select::make('user_id')
-                        ->relationship('user', 'name')
+                        ->relationship(
+                            name: 'user',
+                            titleAttribute: 'name',
+                            modifyQueryUsing: fn (Builder $query, ?Transaction $record): Builder => self::withoutTrashedExcept($query, $record?->user_id)
+                        )
+                        ->getOptionLabelFromRecordUsing(fn (User $record): string => $record->adminLabel())
                         ->label('User')
                         ->default(auth()->id())
                         ->required()
@@ -240,9 +251,16 @@ class TransactionForm
                     ->dehydrated(false),
 
                 Select::make('user_id')
-                    ->relationship('user', 'name')
+                    ->relationship(
+                        name: 'user',
+                        titleAttribute: 'name',
+                        modifyQueryUsing: fn (Builder $query, ?Transaction $record): Builder => self::withoutTrashedExcept($query, $record?->user_id)
+                    )
+                    ->getOptionLabelFromRecordUsing(fn (User $record): string => $record->adminLabel())
                     ->label('Initiator')
-                    ->required()
+                    // An erased author is empty, and such a transaction must stay editable.
+                    ->required(fn (?Transaction $record): bool => ! self::isAuthorErased($record))
+                    ->placeholder(fn (?Transaction $record): ?string => self::isAuthorErased($record) ? 'Deleted user' : null)
                     ->live()
                     ->afterStateUpdated(function (Set $set, $livewire): void {
                         if ($livewire instanceof RelationManager) {
@@ -403,12 +421,17 @@ class TransactionForm
     {
         $userId = $get('user_id');
 
-        if (! $userId) {
+        if (! $userId && ! self::isAuthorErased($record)) {
             return $query->whereRaw('1 = 0');
         }
 
         return self::withoutTrashedExcept($query, $record?->getAttribute($field))->where(function (Builder $q) use ($userId, $record, $field): void {
             self::orCurrent($q, $userId, $record, $field);
+
+            if (! $userId) {
+                return;
+            }
+
             $q->orWhere('user_id', $userId)
                 ->orWhereHas('family', function (Builder $q) use ($userId): void {
                     $q->whereHas('members', function (Builder $q) use ($userId): void {
@@ -416,6 +439,11 @@ class TransactionForm
                     });
                 });
         });
+    }
+
+    private static function isAuthorErased(?Transaction $record): bool
+    {
+        return $record?->exists && $record->user_id === null;
     }
 
     /**

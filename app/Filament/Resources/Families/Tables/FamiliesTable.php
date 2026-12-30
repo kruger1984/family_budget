@@ -24,6 +24,7 @@ class FamiliesTable
                 TextColumn::make('name')
                     ->searchable(),
                 TextColumn::make('owner.name')
+                    ->formatStateUsing(fn (string $state, Family $record): string => $record->owner?->adminLabel() ?? $state)
                     ->url(fn (Family $record): ?string => $record->owner_id
                         ? UserResource::getUrl('edit', ['record' => $record->owner_id])
                         : null)

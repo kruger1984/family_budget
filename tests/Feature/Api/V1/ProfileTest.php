@@ -48,7 +48,5 @@ it('can delete user profile', function (): void {
 
     $response->assertNoContent();
 
-    $this->assertDatabaseMissing('users', [
-        'id' => $user->id,
-    ]);
+    $this->assertSoftDeleted($user);
 });

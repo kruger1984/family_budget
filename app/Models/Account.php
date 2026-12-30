@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int $id
  * @property Currency $currency
  * @property Money $balance
+ * @property-read User|null $user
  */
 class Account extends Model
 {
@@ -36,7 +37,7 @@ class Account extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     public function family(): BelongsTo
