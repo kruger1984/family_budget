@@ -256,3 +256,54 @@ it('turns transfers with erased accounts into an income or an expense without ch
         ->and($this->shared->fresh()->balance->raw())->toBe(2500)
         ->and($memberAccount->fresh()->balance->raw())->toBe(500);
 });
+
+it('restores a user who belongs to several families', function (): void {
+    $member = addMember($this->family);
+    $ownFamily = Family::factory()->create(['owner_id' => $this->user->id]);
+    $otherFamily = Family::factory()->create();
+    $otherFamily->members()->attach($this->user->id, ['role' => Role::Member]);
+    $this->user->delete();
+
+    socialLogin('olena@example.com')->assertOk();
+
+    expect($this->user->families()->count())->toBe(3)
+        ->and($this->family->fresh()->owner_id)->toBe($member->id)
+        ->and($ownFamily->fresh()->owner_id)->toBe($this->user->id)
+        ->and($otherFamily->fresh()->owner_id)->toBe($otherFamily->owner_id);
+});
+
+it('gives the family back to the first owner when the next one is deleted too', function (): void {
+    $member = addMember($this->family);
+    $this->user->delete();
+    $this->travel(1)->days();
+    $member->delete();
+    $this->assertSoftDeleted($this->family);
+
+    $this->user->restore();
+
+    expect($this->family->fresh())->trashed()->toBeFalse()->owner_id->toBe($this->user->id)
+        ->and(roleIn($this->family, $member))->toBe('member');
+});
+
+it('does not return admin rights on a social login but keeps them when an admin restores the user', function (): void {
+    $this->user->update(['is_admin' => true]);
+    $this->user->delete();
+    $this->user->restore();
+    expect((bool) $this->user->fresh()->is_admin)->toBeTrue();
+
+    $this->user->delete();
+    socialLogin('olena@example.com')->assertOk();
+    expect((bool) $this->user->fresh()->is_admin)->toBeFalse();
+});
+
+it('keeps a deleted family and its transactions for other members when the owner is erased', function (): void {
+    $member = addMember($this->family);
+    $transaction = Transaction::factory()->create(['user_id' => $member->id, 'account_id' => $this->shared->id]);
+    $this->family->delete();
+    $this->user->delete();
+
+    $this->user->forceDelete();
+
+    $this->assertModelExists($transaction);
+    expect(Family::withTrashed()->find($this->family->id))->trashed()->toBeTrue()->owner_id->toBe($member->id);
+});

@@ -10,6 +10,11 @@ use Laravel\Socialite\Contracts\User as SocialiteUser;
 
 class SocialAuthAction
 {
+    /**
+     * Retries for deadlocks between simultaneous logins and deletions of the same user.
+     */
+    private const int DEADLOCK_ATTEMPTS = 3;
+
     public function execute(SocialiteUser $socialUser, string $provider): User
     {
         $data = [
@@ -28,14 +33,15 @@ class SocialAuthAction
 
         return DB::transaction(function () use ($socialUser, $data): User {
             /** @var User $user */
-            $user = User::withTrashed()->updateOrCreate(['email' => $socialUser->getEmail()], $data);
+            $user = User::withTrashed()->lockForUpdate()->updateOrCreate(['email' => $socialUser->getEmail()], $data);
 
-            // A deleted user who signs in again gets their data back.
+            // A deleted user who signs in again gets their data back, but only an admin can return the admin rights.
             if ($user->trashed()) {
+                $user->is_admin = false;
                 $user->restore();
             }
 
             return $user;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
     }
 }

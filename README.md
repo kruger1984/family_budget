@@ -61,7 +61,7 @@ The admin panel is built with **Filament**, and a **REST API** with Google / App
 | Admin panel    | Filament 5, Livewire, Tailwind CSS 4                             |
 | Frontend build | Vite + Bun                                                       |
 | Database       | MySQL 8.0 (separate database for tests)                          |
-| Infrastructure | Docker Compose: `app` (php-fpm), `nginx`, `mysql`, `mysql_test`  |
+| Infrastructure | Docker Compose: `app` (php-fpm), `scheduler`, `nginx`, `mysql`, `mysql_test` |
 | Code quality   | Pest, Larastan (PHPStan), Rector, Pint                           |
 
 ---
@@ -142,7 +142,7 @@ Base prefix: `/api`. Resources are versioned (`/v1`), authentication is not. All
 | `POST`               | `/auth/social`                       | Sign in with Google / Apple         |
 | `GET`                | `/auth/me`                           | Current user                        |
 | `POST`               | `/auth/logout`                       | Sign out                            |
-| `PUT` / `DELETE`     | `/v1/profile`                        | Update / delete profile             |
+| `PUT` / `DELETE`     | `/v1/profile`                        | Update / delete profile (signing in within 30 days restores it) |
 | `CRUD`               | `/v1/families`                       | Families                            |
 | `POST`               | `/v1/families/{family}/invitations`  | Create an invitation                |
 | `POST`               | `/v1/families/join`                  | Join a family                       |

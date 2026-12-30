@@ -59,6 +59,8 @@ class Family extends Model
             ->whereKeyNot($this->owner_id)
             ->orderByRaw('CASE family_user.role WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END', [Role::Owner->value, Role::Admin->value])
             ->orderBy('family_user.id')
+            // Wait for a member who is being deleted right now, so that the family is not handed over to them.
+            ->lockForUpdate()
             ->first();
 
         return $successor;
@@ -84,7 +86,7 @@ class Family extends Model
             $owner = $family->owner()->first();
             $successor = $owner?->trashed() ? $family->successor() : null;
 
-            if ($successor) {
+            if ($successor instanceof User) {
                 $family->transferTo($successor);
             }
         });
